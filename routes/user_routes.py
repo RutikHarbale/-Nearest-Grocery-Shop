@@ -57,13 +57,10 @@ def register():
             'address': address
         })
 
-        session['current_user'] = {
-            'username': username,
-            'email': email,
-            'address': address
-        }
-        flash('Registration successful. Welcome!', 'success')
-        return redirect(url_for('user.profile'))
+        # After successful registration, require the user to login first
+        # so the profile page is only displayed after authentication.
+        flash('Registration successful. Please login to continue.', 'success')
+        return redirect(url_for('user.login'))
 
     return render_template('register.html')
 
