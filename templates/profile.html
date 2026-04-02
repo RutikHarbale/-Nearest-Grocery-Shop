@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profile | Nearest Grocery Shop</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: linear-gradient(135deg, #eef7ee 0%, #f5fff5 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            color: #2e3f2f;
+        }
+
+        .profile-container {
+            width: 100%;
+            max-width: 520px;
+        }
+
+        .profile-card {
+            background: #ffffff;
+            border-radius: 28px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.08);
+            overflow: hidden;
+        }
+
+        .profile-header {
+            background: linear-gradient(135deg, #2e7d32, #1b5e20);
+            padding: 30px 26px;
+            color: #fff;
+            text-align: center;
+        }
+
+        .profile-header h1 {
+            font-size: 1.9rem;
+            font-weight: 800;
+        }
+
+        .profile-body {
+            padding: 28px 30px 34px;
+        }
+
+        .profile-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 0;
+            border-bottom: 1px solid #edf3ec;
+            font-size: 0.95rem;
+        }
+
+        .profile-item:last-child {
+            border-bottom: none;
+        }
+
+        .profile-item span {
+            color: #617661;
+        }
+
+        .profile-item strong {
+            color: #25401f;
+        }
+
+        .profile-links {
+            margin-top: 28px;
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            display: inline-block;
+            padding: 14px 18px;
+            border-radius: 14px;
+            text-decoration: none;
+            font-weight: 700;
+            color: #fff;
+            text-align: center;
+            width: 100%;
+        }
+
+        .btn-primary {
+            background: #2e7d32;
+        }
+
+        .btn-secondary {
+            background: #8b9c86;
+        }
+
+        .profile-message {
+            padding: 22px;
+            background: #f7fff6;
+            border-radius: 18px;
+            border: 1px solid #d9ead6;
+            color: #4f6d4f;
+            line-height: 1.6;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="profile-container">
+        <div class="profile-card">
+            <div class="profile-header">
+                <h1>My Profile</h1>
+            </div>
+            <div class="profile-body">
+                {% if current_user %}
+                <div class="profile-item">
+                    <span>Username</span>
+                    <strong>{{ current_user.username }}</strong>
+                </div>
+                <div class="profile-item">
+                    <span>Email</span>
+                    <strong>{{ current_user.email }}</strong>
+                </div>
+                <div class="profile-item">
+                    <span>Delivery address</span>
+                    <strong>{{ current_user.address or 'Not set yet' }}</strong>
+                </div>
+
+                <div class="profile-links">
+                    <a class="btn btn-primary" href="/">Back to Home</a>
+                    <a class="btn btn-secondary" href="/logout">Logout</a>
+                </div>
+                {% else %}
+                <div class="profile-message">
+                    You are not signed in yet. Please <a href="/login">login</a> or <a href="/register">register</a> to view your profile.
+                </div>
+                <div class="profile-links">
+                    <a class="btn btn-primary" href="/login">Login</a>
+                    <a class="btn btn-secondary" href="/register">Register</a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</body>
+</html>

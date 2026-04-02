@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register | Nearest Grocery Shop</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: linear-gradient(135deg, #fff3e0 0%, #ffe0b5 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .register-container {
+            background: #ffffff;
+            border-radius: 32px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.12);
+            width: 100%;
+            max-width: 520px;
+            overflow: hidden;
+        }
+
+        .register-header {
+            background: linear-gradient(135deg, #e65100, #bf360c);
+            padding: 28px 28px;
+            text-align: center;
+        }
+
+        .logo-icon {
+            margin-bottom: 12px;
+        }
+
+        .register-header h2 {
+            color: white;
+            font-size: 1.8rem;
+            font-weight: 700;
+        }
+
+        .register-header p {
+            color: #ffe0b2;
+            font-size: 0.85rem;
+            margin-top: 6px;
+        }
+
+        .register-body {
+            padding: 32px 32px 36px;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 6px;
+            color: #3e4d3a;
+            font-size: 0.85rem;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 12px 14px;
+            border: 1.5px solid #e2ecd9;
+            border-radius: 14px;
+            font-size: 0.9rem;
+            transition: 0.2s;
+            background: #fefef8;
+            outline: none;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            border-color: #e65100;
+            box-shadow: 0 0 0 3px rgba(230, 81, 0, 0.08);
+        }
+
+        .register-btn {
+            width: 100%;
+            background: #2e7d32;
+            color: white;
+            border: none;
+            padding: 14px;
+            border-radius: 14px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            margin-top: 12px;
+            transition: all 0.2s;
+        }
+
+        .register-btn:hover {
+            background: #1b5e20;
+            transform: translateY(-2px);
+        }
+
+        .login-link {
+            text-align: center;
+            margin-top: 24px;
+            font-size: 0.85rem;
+            color: #6a7a64;
+        }
+
+        .login-link a {
+            color: #e65100;
+            text-decoration: none;
+            font-weight: 700;
+        }
+
+        .error-text {
+            color: #d32f2f;
+            font-size: 0.7rem;
+            margin-top: 4px;
+            display: block;
+        }
+
+        .success-text {
+            color: #2e7d32;
+            font-size: 0.75rem;
+            margin-top: 4px;
+        }
+
+        .back-home {
+            display: inline-block;
+            text-align: center;
+            width: 100%;
+            margin-top: 18px;
+            color: #8b9c86;
+            text-decoration: none;
+            font-size: 0.8rem;
+        }
+
+        hr {
+            margin: 16px 0;
+            border-color: #edf2e6;
+        }
+
+        .address-hint {
+            font-size: 0.7rem;
+            color: #e65100;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="register-container">
+        <div class="register-header">
+            <div class="logo-icon">
+                <svg width="50" height="50" viewBox="0 0 50 50" fill="none">
+                    <rect width="50" height="50" rx="14" fill="#fbe9e7"/>
+                    <path d="M10 14h5l7 18h18l5-13H18" stroke="#e65100" stroke-width="2.5" stroke-linecap="round"/>
+                    <circle cx="23" cy="38" r="2.8" fill="#2e7d32"/>
+                    <circle cx="35" cy="38" r="2.8" fill="#2e7d32"/>
+                </svg>
+            </div>
+            <h2>Join Grocery Hub</h2>
+            <p>Create account & get fresh offers</p>
+        </div>
+        <div class="register-body">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="error-text" style="display: block;">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+            <form method="post" action="/register">
+                <div class="form-group">
+                    <label>👤 Username *</label>
+                    <input type="text" name="username" id="username" placeholder="e.g., JohnDoe" required>
+                </div>
+
+                <div class="form-group">
+                    <label>📧 Gmail / Email *</label>
+                    <input type="email" name="email" id="email" placeholder="yourname@gmail.com" required>
+                </div>
+
+                <div class="form-group">
+                    <label>🔒 Password *</label>
+                    <input type="password" name="password" id="password" placeholder="Minimum 6 characters" required>
+                </div>
+
+                <div class="form-group">
+                    <label>✓ Confirm Password *</label>
+                    <input type="password" name="confirmPassword" id="confirmPassword" placeholder="Re-enter password" required>
+                </div>
+
+                <div class="form-group">
+                    <label>🏠 Select Your Shop Address *</label>
+                    <select name="addressSelect" id="addressSelect" required>
+                        <option value="" disabled selected>— Choose your nearest locality —</option>
+                        <option value="Namaskar Choke, Nanded">📍 Namaskar Choke, Nanded</option>
+                        <option value="Aanand Nagar, Nanded">🏘️ Aanand Nagar, Nanded</option>
+                        <option value="Shree Nagar, Nanded">🌿 Shree Nagar, Nanded</option>
+                    </select>
+                    <div class="address-hint">✨ Only 3 locations available for grocery delivery</div>
+                </div>
+
+                <button type="submit" class="register-btn">✨ Create Account & Get Started</button>
+            </form>
+
+            <div class="login-link">
+                Already have an account? <a href="/login">Sign in here</a>
+            </div>
+            <a href="/" class="back-home">← Back to Homepage</a>
+            <hr>
+            <div style="font-size: 0.7rem; text-align: center; color: #8faa88;">
+                By joining, you agree to fresh grocery delivery near you.
+            </div>
+        </div>
+    </div>
+</body>
+</html>

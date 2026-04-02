@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nearest Grocery Shop</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            color: #222;
+            background: #fff;
+        }
+
+        /* NAV */
+        nav {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 60px;
+            background: #fff;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+        }
+
+        .logo-text .t1 {
+            display: block;
+            font-size: 1.05rem;
+            font-weight: 800;
+            color: #2e7d32;
+        }
+
+        .logo-text .t2 {
+            display: block;
+            font-size: 1.05rem;
+            font-weight: 800;
+            color: #e65100;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 30px;
+            list-style: none;
+        }
+
+        .nav-links a {
+            text-decoration: none;
+            color: #444;
+            font-size: 0.95rem;
+            font-weight: 500;
+        }
+
+        .nav-links a.active,
+        .nav-links a:hover {
+            color: #2e7d32;
+        }
+
+        .nav-login {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            color: #444;
+            font-size: 0.9rem;
+            font-weight: 600;
+            border: none;
+            background: none;
+        }
+
+        /* HERO */
+        .hero {
+            position: relative;
+            /* Background hero image for the landing section */
+            background-image: url('{{ url_for('static', filename='images/home.png') }}');
+            background-size: contain;
+            background-position: right center;
+            background-repeat: no-repeat;
+            padding: 60px 60px 0;
+
+            display: flex;
+            align-items: flex-end;
+            min-height: 578px;
+            width: 100%;
+            overflow: hidden;
+        }
+
+        .hero::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(to right, rgba(241, 248, 233, 0.95) 32%, rgba(241, 248, 233, 0.6) 55%, rgba(241, 248, 233, 0.0) 100%);
+            z-index: 1;
+        }
+
+        .hero-left {
+            flex: 1;
+            padding-bottom: 60px;
+            position: relative;
+            z-index: 2;
+            max-width: 460px;
+        }
+
+        .hero-left h1 {
+            font-size: 2.5rem;
+            font-weight: 900;
+            line-height: 1.18;
+            color: #1a1a1a;
+        }
+
+        .hero-left h1 .green {
+            color: #2e7d32;
+        }
+
+        .hero-left p {
+            margin: 14px 0 26px;
+            color: #555;
+            font-size: 0.97rem;
+            line-height: 1.65;
+        }
+
+        .profile-box {
+            display: none;
+            margin-bottom: 20px;
+            padding: 18px 20px;
+            background: rgba(255, 255, 255, 0.95);
+            border: 1px solid #e0e0e0;
+            border-radius: 16px;
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.05);
+        }
+
+        .profile-box h3 {
+            margin-bottom: 8px;
+            font-size: 1rem;
+            color: #2e7d32;
+        }
+
+        .profile-box p {
+            font-size: 0.92rem;
+            color: #444;
+            line-height: 1.5;
+        }
+
+        .logout-btn {
+            display: inline-block;
+            margin-top: 12px;
+            padding: 10px 16px;
+            border-radius: 12px;
+            border: none;
+            background: #e65100;
+            color: #fff;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .search-wrap {
+            display: flex;
+            align-items: center;
+            background: #fff;
+            border: 1.5px solid #ddd;
+            border-radius: 8px;
+            padding: 10px 14px;
+            max-width: 340px;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .search-wrap input {
+            border: none;
+            outline: none;
+            font-size: 0.93rem;
+            color: #555;
+            width: 100%;
+        }
+
+        .btn-search {
+            background: #e65100;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            padding: 13px 0;
+            width: 340px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background .2s;
+        }
+
+        .btn-search:hover {
+            background: #bf360c;
+        }
+
+        /* FEATURES */
+        .features {
+            display: flex;
+            gap: 22px;
+            padding: 36px 60px;
+            background: #fff;
+        }
+
+        .feat-card {
+            flex: 1;
+            display: flex;
+            align-items: flex-start;
+            gap: 14px;
+            background: #fff;
+            border: 1.5px solid #ebebeb;
+            border-radius: 12px;
+            padding: 20px 18px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .feat-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .feat-icon.g {
+            background: #e8f5e9;
+        }
+
+        .feat-icon.o {
+            background: #fff3e0;
+        }
+
+        .feat-icon.t {
+            background: #e0f2f1;
+        }
+
+        .feat-card h3 {
+            font-size: 0.97rem;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .feat-card p {
+            font-size: 0.83rem;
+            color: #666;
+            line-height: 1.5;
+        }
+
+        /* STORES */
+        .stores {
+            padding: 36px 60px 60px;
+            background: #fafafa;
+        }
+
+        .stores h2 {
+            text-align: center;
+            font-size: 1.65rem;
+            font-weight: 800;
+            margin-bottom: 6px;
+        }
+
+        .stores .sub {
+            text-align: center;
+            color: #666;
+            font-size: 0.93rem;
+            margin-bottom: 30px;
+        }
+
+        .stores-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+        }
+
+        .store-card {
+            background: #fff;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+            transition: transform .2s, box-shadow .2s;
+        }
+
+        .store-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.13);
+        }
+
+        .store-thumb {
+            width: 100%;
+            height: 148px;
+            object-fit: cover;
+            display: block;
+        }
+
+        .store-body {
+            padding: 13px 15px 15px;
+        }
+
+        .store-body h4 {
+            font-size: 0.98rem;
+            font-weight: 800;
+            margin-bottom: 2px;
+        }
+
+        .store-body span {
+            font-size: 0.78rem;
+            color: #2e7d32;
+            display: block;
+            margin-bottom: 11px;
+        }
+
+        .btn-view {
+            display: block;
+            width: 100%;
+            background: #1b5e20;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            padding: 9px;
+            font-size: 0.88rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background .2s;
+        }
+
+        .btn-view:hover {
+            background: #2e7d32;
+        }
+
+        /* FOOTER */
+        footer {
+            background: #1b5e20;
+            color: #c8e6c9;
+            text-align: center;
+            padding: 16px;
+            font-size: 0.83rem;
+        }
+
+        footer strong {
+            color: #fff;
+        }
+
+        @media(max-width:900px) {
+            nav {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 12px;
+                padding: 12px 18px;
+            }
+
+            .nav-links {
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+
+            .hero {
+                padding: 36px 18px 20px;
+                min-height: 380px;
+                align-items: flex-start;
+                background-position: center top;
+            }
+
+            .hero-left {
+                max-width: none;
+                width: 100%;
+            }
+
+            .hero-left h1 {
+                font-size: 2rem;
+            }
+
+            .hero-left p {
+                font-size: 0.95rem;
+            }
+
+            .features {
+                flex-direction: column;
+                padding: 22px 18px;
+            }
+
+            .stores {
+                padding: 22px 18px 40px;
+            }
+
+            .stores-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .btn-search,
+            .search-wrap {
+                max-width: 100%;
+                width: 100%;
+            }
+        }
+
+        @media(max-width:600px) {
+            nav {
+                padding: 12px 14px;
+            }
+
+            .nav-links {
+                gap: 10px;
+                font-size: 0.9rem;
+            }
+
+            .hero {
+                padding: 24px 14px 18px;
+                min-height: 320px;
+            }
+
+            .hero-left h1 {
+                font-size: 1.7rem;
+                line-height: 1.2;
+            }
+
+            .hero-left p {
+                font-size: 0.85rem;
+            }
+
+            .stores-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- NAV -->
+    <nav>
+        <a class="logo" href="#">
+            <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+                <rect width="40" height="40" rx="8" fill="#f1f8e9" />
+                <path d="M7 11h4l5 14h14l3-10H13" stroke="#e65100" stroke-width="2" stroke-linecap="round"
+                    stroke-linejoin="round" />
+                <circle cx="17" cy="29" r="2.2" fill="#2e7d32" />
+                <circle cx="26" cy="29" r="2.2" fill="#2e7d32" />
+            </svg>
+            <div class="logo-text">
+                <span class="t1">Nearest</span>
+                <span class="t2">Grocery Shop</span>
+            </div>
+        </a>
+        <ul class="nav-links">
+            <li><a href="#" class="active">Home</a></li>
+            <li><a href="#">About</a></li>
+            <li><a href="#">Stores</a></li>
+            <li><a href="#">Contact</a></li>
+        </ul>
+        {% if current_user %}
+        <a id="authLink" class="nav-login" href="/profile">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 5c-3.87 0-7 3.13-7 7s3.13 7 7 7 7-3.13 7-7-3.13-7-7-7zm0 14c-3.31 0-6-2.69-6-6s2.69-6 6-6 6 2.69 6 6-2.69 6-6 6z" />
+                <path d="M12 8a4 4 0 100 8 4 4 0 000-8z" />
+            </svg>
+            PROFILE
+        </a>
+        {% else %}
+        <a id="authLink" class="nav-login" href="/login">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
+            </svg>
+            LOGIN
+        </a>
+        {% endif %}
+    </nav>
+
+    <!-- HERO -->
+    <section class="hero">
+        <div class="hero-left">
+            {% if current_user %}
+            <div class="profile-box" style="display: block;">
+                <h3>Welcome back, {{ current_user.username }}!</h3>
+            </div>
+            {% endif %}
+            <h1>Find Your Nearest<br>Grocery Store<br>&amp; <span class="green">Order Online!</span></h1>
+            <p>Select the best local grocery shop<br>and get fresh products delivered to your door.</p>
+            <div class="search-wrap">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#e65100" stroke-width="2.2">
+                    <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" />
+                    <circle cx="12" cy="9" r="2.5" />
+                </svg>
+                <input type="text" placeholder="Enter Your Location" />
+            </div>
+            <button class="btn-search">Search Stores</button>
+        </div>
+    </section>
+
+    <!-- FEATURES -->
+    <section class="features">
+        <div class="feat-card">
+            <div class="feat-icon g">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#2e7d32" stroke-width="2">
+                    <rect x="3" y="3" width="7" height="7" rx="1" />
+                    <rect x="14" y="3" width="7" height="7" rx="1" />
+                    <rect x="3" y="14" width="7" height="7" rx="1" />
+                    <rect x="14" y="14" width="7" height="7" rx="1" />
+                </svg>
+            </div>
+            <div>
+                <h3>Choose Your Store</h3>
+                <p>Select the nearest grocery shop easily.</p>
+            </div>
+        </div>
+        <div class="feat-card">
+            <div class="feat-icon o">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#e65100" stroke-width="2">
+                    <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z" />
+                    <line x1="3" y1="6" x2="21" y2="6" />
+                    <path d="M16 10a4 4 0 01-8 0" />
+                </svg>
+            </div>
+            <div>
+                <h3>Add to Cart</h3>
+                <p>Shop for fresh products with a click.</p>
+            </div>
+        </div>
+        <div class="feat-card">
+            <div class="feat-icon t">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#00796b" stroke-width="2">
+                    <rect x="1" y="3" width="15" height="13" rx="1" />
+                    <path d="M16 8h4l3 5v3h-7V8z" />
+                    <circle cx="5.5" cy="18.5" r="2.5" />
+                    <circle cx="18.5" cy="18.5" r="2.5" />
+                </svg>
+            </div>
+            <div>
+                <h3>Quick Delivery</h3>
+                <p>Get groceries delivered to your door fast.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- POPULAR STORES -->
+    <section class="stores">
+        <h2>Popular Stores Near You</h2>
+        <p class="sub">Find the best grocery stores close to your location.</p>
+        <div class="stores-grid">
+
+            <div class="store-card">
+                <img class="store-thumb" src="https://images.unsplash.com/photo-1542838132-92c53300491e?w=400&q=80"
+                    alt="Green Mart" />
+                <div class="store-body">
+                    <h4>Green Mart</h4><span>Green Store</span>
+                </div>
+            </div>
+
+            <div class="store-card">
+                <img class="store-thumb" src="https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=400&q=80"
+                    alt="Fresh Basket" />
+                <div class="store-body">
+                    <h4>Fresh Basket</h4><span>Green Store</span>
+                </div>
+            </div>
+
+            <div class="store-card">
+                <img class="store-thumb" src="https://images.unsplash.com/photo-1604719312566-8912e9227c6a?w=400&q=80"
+                    alt="Local Grocery" />
+                <div class="store-body">
+                    <h4>Local Grocery</h4><span>Green Store</span>
+                </div>
+            </div>
+
+            <div class="store-card">
+                <img class="store-thumb" src="https://images.unsplash.com/photo-1534723452862-4c874018d66d?w=400&q=80"
+                    alt="Super Save Mart" />
+                <div class="store-body">
+                    <h4>Super Save Mart</h4><span>Green Store</span>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <footer>
+        &copy; 2026 <strong>Nearest Grocery Shop</strong>. All rights reserved.
+    </footer>
+
+</body>
+
+</html>
