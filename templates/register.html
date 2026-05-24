@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register | Nearest Grocery Shop</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .auth-wrapper {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+        .auth-card {
+            width: 100%;
+            max-width: 500px;
+            padding: 40px;
+            text-align: center;
+        }
+        .auth-title {
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: var(--primary-color);
+            margin-bottom: 8px;
+        }
+        .auth-sub {
+            color: var(--text-muted);
+            margin-bottom: 30px;
+            font-size: 0.95rem;
+        }
+        .auth-form {
+            text-align: left;
+        }
+        .auth-links {
+            margin-top: 20px;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+        .auth-links a {
+            color: var(--accent-color);
+            font-weight: 700;
+            margin-left: 5px;
+        }
+    </style>
+</head>
+<body>
+<nav class="navbar">
+    <a href="/" class="logo">🛒 NearestGrocery</a>
+    <div class="nav-right">
+        <a href="/" class="btn btn-outline-sm" style="border:none;">Home</a>
+        <a href="/about" class="btn btn-outline-sm" style="border:none;">About</a>
+        {% if session.get('user') %}
+            <a href="/profile" class="btn btn-outline-sm" style="border:none;">Profile</a>
+            <span class="nav-user" style="margin: 0 10px;">👋 {{ session['user']['username'] }}</span>
+            <a href="/logout" class="btn btn-outline-sm">Logout</a>
+        {% else %}
+            <a href="/login" class="btn btn-outline-sm">Login</a>
+            <a href="/register" class="btn btn-green-sm">Register</a>
+        {% endif %}
+    </div>
+</nav>
+    <div class="auth-wrapper">
+        <div class="glass-panel auth-card">
+            <h2 class="auth-title">Create Account</h2>
+            <p class="auth-sub">Join us and start shopping near you</p>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <form method="post" action="/register" class="auth-form">
+                <div class="form-group">
+                    <label>Username</label>
+                    <input type="text" name="username" class="form-control" placeholder="Choose a username" required>
+                </div>
+                <div class="form-group">
+                    <label>Email Address</label>
+                    <input type="email" name="email" class="form-control" placeholder="your@email.com" required>
+                </div>
+                <!-- Removed map/address contact number as it goes to profile later -->
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" name="password" class="form-control" placeholder="••••••••" required>
+                </div>
+                <div class="form-group">
+                    <label>Confirm Password</label>
+                    <input type="password" name="confirmPassword" class="form-control" placeholder="••••••••" required>
+                </div>
+                <div class="form-group">
+                    <label>Register As</label>
+                    <select name="role" class="form-control" required style="cursor: pointer;">
+                        <option value="customer">Customer</option>
+                        <option value="owner">Shop Owner</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 10px;">Register Now</button>
+            </form>
+            
+            <div class="auth-links">
+                Already have an account? <a href="/login">Login here</a>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

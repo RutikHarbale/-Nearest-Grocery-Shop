@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | Nearest Grocery Shop</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<nav class="navbar">
+    <a href="/" class="logo">🛒 NearestGrocery</a>
+    <div class="nav-right">
+        <a href="/" class="btn btn-outline-sm" style="border:none;">Home</a>
+        <a href="/about" class="btn btn-outline-sm" style="border:none;">About</a>
+        {% if session.get('user') %}
+            <a href="/profile" class="btn btn-outline-sm" style="border:none;">Profile</a>
+            <span class="nav-user" style="margin: 0 10px;">👋 {{ session['user']['username'] }}</span>
+            <a href="/logout" class="btn btn-outline-sm">Logout</a>
+        {% else %}
+            <a href="/login" class="btn btn-outline-sm">Login</a>
+            <a href="/register" class="btn btn-green-sm">Register</a>
+        {% endif %}
+    </div>
+</nav>
+
+<div class="auth-page">
+    <div class="auth-card">
+        <div class="auth-icon">🛒</div>
+        <h2>Account Login</h2>
+        <p class="auth-sub">Enter your credentials to continue</p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}{% for cat, msg in messages %}
+                <div class="alert alert-{{ cat }}">{{ msg }}</div>
+            {% endfor %}{% endif %}
+        {% endwith %}
+
+        <form method="POST" action="/login" class="auth-form">
+            <div class="form-group">
+                <label for="username">Username</label>
+                <input type="text" id="username" name="username" class="form-control" placeholder="e.g. rahul123" required>
+            </div>
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" class="form-control" placeholder="••••••••" required>
+            </div>
+            <div class="form-group">
+                <label for="role">Login As</label>
+                <select id="role" name="role" class="form-control" required style="cursor: pointer;">
+                    <option value="customer">Customer</option>
+                    <option value="owner">Shop Owner</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-accent" style="width:100%;">Login &rarr;</button>
+        </form>
+
+        <a href="/" class="back-link">← Back to Home</a>
+        <br><br>
+        <div class="auth-links">
+            Don't have an account? <a href="/register">Register here</a>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

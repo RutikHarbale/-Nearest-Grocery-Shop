@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ shop.name }} – Items | Nearest Grocery Shop</title>
+    <meta name="description" content="Browse fresh grocery items at {{ shop.name }} and add them to your cart.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<!-- ══ NAVBAR ══════════════════════════════════════════════════════════════ -->
+<nav class="navbar">
+    <a href="/" class="logo">🛒 NearestGrocery</a>
+    <div class="nav-right">
+        <a href="/" class="btn btn-outline-sm" style="border:none;">Home</a>
+        <a href="/about" class="btn btn-outline-sm" style="border:none;">About</a>
+        {% if session.get('user') %}
+            <div class="cart-wrap">
+                <button class="btn btn-green-sm" onclick="toggleCart()" id="cart-toggle-btn">
+                    🛒 Cart <span class="cart-count" id="cart-count">0</span>
+                </button>
+            </div>
+            <a href="/profile" class="btn btn-outline-sm" style="border:none;">Profile</a>
+            <span class="nav-user" style="margin: 0 10px;">👋 {{ session['user']['username'] }}</span>
+            <a href="/logout" class="btn btn-outline-sm">Logout</a>
+        {% else %}
+            <a href="/login" class="btn btn-outline-sm">Login</a>
+            <a href="/register" class="btn btn-green-sm">Register</a>
+        {% endif %}
+    </div>
+</nav>
+
+<!-- ══ CART PANEL ══════════════════════════════════════════════════════════ -->
+<div class="cart-panel" id="cart-panel">
+    <div class="cart-header">
+        <h3>🛒 Your Cart</h3>
+        <button onclick="toggleCart()" class="cart-close">✕</button>
+    </div>
+    <div id="cart-items">
+        <p class="cart-empty">Your cart is empty. Add items below!</p>
+    </div>
+    <div class="cart-footer" id="cart-footer" style="display:none;">
+        <div class="cart-total">Total: <strong id="cart-total">₹0</strong></div>
+        <button class="btn btn-accent" onclick="placeOrder()" style="width:100%;">Place Order (Demo)</button>
+    </div>
+</div>
+<div class="cart-overlay" id="cart-overlay" onclick="toggleCart()"></div>
+
+<!-- ══ PAGE HEADER ═════════════════════════════════════════════════════════ -->
+<div class="page-header" style="background: linear-gradient(135deg,#e65100,#bf360c);">
+    <div class="breadcrumb" style="color:rgba(255,255,255,0.7);">
+        <a href="/" style="color:#fff;">Home</a> ›
+        <a href="/location" style="color:#fff;">Location</a> ›
+        <a href="/shops?loc={{ loc }}" style="color:#fff;">Shops</a> ›
+        <span style="color:#fff;">{{ shop.name }}</span>
+    </div>
+    <h1 style="color:#fff;">🏪 {{ shop.name }}</h1>
+    <p style="color:rgba(255,255,255,0.8);">
+        Browse {{ items|length }} fresh grocery items · 📍 {{ shop.distance }} away
+        {% if shop.status == 'Open' %}· 🟢 Open Now{% else %}· 🔴 Currently Closed{% endif %}
+    </p>
+</div>
+
+<!-- ══ MAIN CONTENT ════════════════════════════════════════════════════════ -->
+<div class="products-main container">
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for cat, msg in messages %}
+        <div class="alert alert-{{ cat }}" style="margin-bottom:20px;">{{ msg }}</div>
+        {% endfor %}
+    {% endif %}
+    {% endwith %}
+
+    <!-- ── GROCERY LIST UPLOAD SECTION ─────────────────────────────────── -->
+    <div class="upload-section" id="upload-section">
+        <div class="upload-icon">📄</div>
+        <h3>Upload Your Grocery List</h3>
+        <p>Upload a photo or PDF of your grocery list — we'll find the items automatically!</p>
+        <p class="upload-formats">Accepted: <strong>JPG, JPEG, PNG, PDF</strong> &nbsp;·&nbsp; Max size: 16 MB</p>
+
+        <div class="upload-form-wrap">
+            <div class="file-input-wrap">
+                <label class="file-input-label" for="grocery-file-input" id="grocery-file-label">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                        <polyline points="17 8 12 3 7 8"/>
+                        <line x1="12" y1="3" x2="12" y2="15"/>
+                    </svg>
+                    Choose File (PDF / Image)
+                </label>
+                <input type="file" id="grocery-file-input" name="grocery_file"
+                       accept=".pdf,.jpg,.jpeg,.png" onchange="groceryFileChosen(this)">
+            </div>
+            <span class="file-chosen" id="grocery-file-chosen"></span>
+            <button class="btn-upload" id="grocery-upload-btn" onclick="uploadGroceryList()" disabled>
+                🔍 Extract &amp; Find Items
+            </button>
+        </div>
+
+        <!-- Upload progress -->
+        <div class="upload-progress" id="upload-progress" style="display:none;">
+            <div class="progress-bar-track">
+                <div class="progress-bar-fill" id="progress-bar-fill"></div>
+            </div>
+            <p class="progress-text" id="progress-text">Uploading &amp; processing…</p>
+        </div>
+
+        <!-- OCR Results -->
+        <div class="ocr-results" id="ocr-results" style="display:none;">
+            <div class="ocr-summary">
+                <div class="ocr-stat ocr-found">
+                    <span class="ocr-stat-num" id="ocr-found-count">0</span>
+                    <span class="ocr-stat-label">Items Found</span>
+                </div>
+                <div class="ocr-stat ocr-missing">
+                    <span class="ocr-stat-num" id="ocr-missing-count">0</span>
+                    <span class="ocr-stat-label">Not Available</span>
+                </div>
+            </div>
+
+            <div id="ocr-found-list"></div>
+            <div id="ocr-missing-list"></div>
+
+            <button class="btn btn-green" id="add-all-btn" onclick="addAllFoundToCart()"
+                    style="margin-top:16px; display:none;">
+                🛒 Add All Found Items to Cart
+            </button>
+        </div>
+    </div>
+
+    <!-- ── SECTION HEADING ──────────────────────────────────────────────── -->
+    <h2 class="section-heading" style="margin-bottom:6px;">Available Grocery Items</h2>
+    <p class="section-sub" style="margin-bottom:28px;">
+        {{ items|length }} items available · Prices per unit shown
+    </p>
+
+    <!-- ── ITEMS GRID ────────────────────────────────────────────────────── -->
+    <div class="items-grid">
+        {% for item in items %}
+        <div class="item-card" id="item-{{ item.id }}">
+            <div class="item-img-wrap">
+                <img src="{{ item.image }}"
+                     alt="{{ item.name }}"
+                     class="item-img"
+                     loading="lazy"
+                     onerror="this.src='/static/images/products/placeholder.png'; this.style.objectFit='contain'; this.style.padding='16px';">
+                {% if item.badge %}
+                <span class="item-badge" style="background: {{ item.badge_color }};">{{ item.badge }}</span>
+                {% endif %}
+                <span class="item-stock {{ 'low-stock' if item.stock == 'Low Stock' else 'in-stock' }}">
+                    {{ item.stock }}
+                </span>
+            </div>
+            <div class="item-body">
+                <div class="item-cat">{{ item.category }}</div>
+                <h3 class="item-name">{{ item.name }}</h3>
+                <p class="item-desc">{{ item.description }}</p>
+                <div class="item-footer">
+                    <div>
+                        <div class="item-price">₹{{ item.price }}</div>
+                        <div class="item-unit">{{ item.unit }}</div>
+                    </div>
+                    {% if shop.status == 'Open' %}
+                        <button class="btn-add-cart"
+                                id="btn-{{ item.id }}"
+                                onclick="addToCart({{ item.id }}, '{{ item.name }}', {{ item.price }}, '{{ item.image }}', this)">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                                 stroke="currentColor" stroke-width="2.5">
+                                <path d="M12 5v14M5 12h14"/>
+                            </svg>
+                            Add
+                        </button>
+                    {% else %}
+                        <button class="btn-add-cart btn-add-disabled" disabled>Closed</button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+</div><!-- /products-main -->
+
+<footer class="footer">
+    &copy; 2026 <strong>Nearest Grocery Shop</strong>. Built with Flask &amp; MongoDB.
+</footer>
+
+<!-- ══ TOAST ════════════════════════════════════════════════════════════════ -->
+<div class="toast" id="toast"></div>
+
+<!-- ══ SCRIPTS ══════════════════════════════════════════════════════════════ -->
+<script>
+/* ── Cart State ─────────────────────────────────────────────────────────── */
+let cart = [];
+let ocrFoundItems = [];   // items returned from OCR to add-all
+
+/* ── Add item to cart ───────────────────────────────────────────────────── */
+function addToCart(id, name, price, image, btn) {
+    const existing = cart.find(i => i.id === id);
+    if (existing) {
+        existing.qty += 1;
+    } else {
+        cart.push({ id, name, price, image, qty: 1 });
+    }
+    if (btn) {
+        btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Added!`;
+        btn.classList.add('btn-added');
+        setTimeout(() => {
+            btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg> Add`;
+            btn.classList.remove('btn-added');
+        }, 1800);
+    }
+    showToast(`✅ ${name} added to cart!`);
+    renderCart();
+}
+
+/* ── Render cart panel ──────────────────────────────────────────────────── */
+function renderCart() {
+    const countEl  = document.getElementById('cart-count');
+    const itemsEl  = document.getElementById('cart-items');
+    const footerEl = document.getElementById('cart-footer');
+    const totalEl  = document.getElementById('cart-total');
+
+    const totalQty  = cart.reduce((s, i) => s + i.qty, 0);
+    const totalCost = cart.reduce((s, i) => s + i.price * i.qty, 0);
+    countEl.textContent = totalQty;
+
+    if (cart.length === 0) {
+        itemsEl.innerHTML = '<p class="cart-empty">Your cart is empty!</p>';
+        footerEl.style.display = 'none';
+    } else {
+        itemsEl.innerHTML = cart.map(i => `
+            <div class="cart-item">
+                <img src="${i.image}" alt="${i.name}" class="ci-img"
+                     onerror="this.src='/static/images/products/placeholder.png';">
+                <span class="ci-name">${i.name}</span>
+                <div class="ci-controls">
+                    <button onclick="changeQty(${i.id}, -1)">−</button>
+                    <span>${i.qty}</span>
+                    <button onclick="changeQty(${i.id}, 1)">+</button>
+                </div>
+                <span class="ci-price">₹${i.price * i.qty}</span>
+            </div>
+        `).join('');
+        footerEl.style.display = 'block';
+        totalEl.textContent = '₹' + totalCost;
+    }
+}
+
+function changeQty(id, delta) {
+    const item = cart.find(i => i.id === id);
+    if (!item) return;
+    item.qty += delta;
+    if (item.qty <= 0) cart = cart.filter(i => i.id !== id);
+    renderCart();
+}
+
+function toggleCart() {
+    const panel   = document.getElementById('cart-panel');
+    const overlay = document.getElementById('cart-overlay');
+    const open    = panel.classList.toggle('open');
+    overlay.classList.toggle('show', open);
+}
+
+function placeOrder() {
+    const totalCost = cart.reduce((s, i) => s + i.price * i.qty, 0);
+    fetch('/api/place_order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            shop: "{{ shop.name }}",
+            items: cart,
+            total: totalCost
+        })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            showToast('🎉 Order placed successfully!');
+            cart = [];
+            renderCart();
+            toggleCart();
+        } else {
+            showToast('❌ ' + (data.message || 'Could not place order'));
+        }
+    });
+}
+
+/* ── Grocery List Upload ─────────────────────────────────────────────────── */
+function groceryFileChosen(input) {
+    const btn      = document.getElementById('grocery-upload-btn');
+    const label    = document.getElementById('grocery-file-label');
+    const chosen   = document.getElementById('grocery-file-chosen');
+    const results  = document.getElementById('ocr-results');
+
+    if (input.files && input.files[0]) {
+        const file = input.files[0];
+        const ext  = file.name.split('.').pop().toLowerCase();
+        const allowed = ['pdf', 'jpg', 'jpeg', 'png'];
+
+        if (!allowed.includes(ext)) {
+            showToast('❌ Invalid file type. Use PDF, JPG, JPEG, or PNG.');
+            input.value = '';
+            btn.disabled = true;
+            return;
+        }
+        if (file.size > 16 * 1024 * 1024) {
+            showToast('❌ File too large. Max size is 16 MB.');
+            input.value = '';
+            btn.disabled = true;
+            return;
+        }
+
+        label.innerHTML = `✅ ${file.name}`;
+        label.style.borderColor = 'var(--green)';
+        label.style.color = 'var(--green)';
+        chosen.textContent = `${(file.size / 1024).toFixed(1)} KB · ${ext.toUpperCase()}`;
+        chosen.style.display = 'block';
+        btn.disabled = false;
+        results.style.display = 'none';
+    }
+}
+
+function uploadGroceryList() {
+    const fileInput = document.getElementById('grocery-file-input');
+    const progress  = document.getElementById('upload-progress');
+    const progressFill = document.getElementById('progress-bar-fill');
+    const progressText = document.getElementById('progress-text');
+    const btn       = document.getElementById('grocery-upload-btn');
+    const results   = document.getElementById('ocr-results');
+
+    if (!fileInput.files || !fileInput.files[0]) {
+        showToast('❌ Please select a file first.');
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append('grocery_file', fileInput.files[0]);
+
+    // Show progress
+    progress.style.display = 'block';
+    results.style.display  = 'none';
+    btn.disabled = true;
+    btn.textContent = '⏳ Processing…';
+    progressFill.style.width = '30%';
+    progressText.textContent = 'Uploading file…';
+
+    // Fake progress animation
+    let pct = 30;
+    const ticker = setInterval(() => {
+        pct = Math.min(pct + 10, 85);
+        progressFill.style.width = pct + '%';
+        if (pct >= 60) progressText.textContent = 'Extracting text with OCR…';
+        if (pct >= 75) progressText.textContent = 'Matching items in catalogue…';
+    }, 400);
+
+    fetch('/api/upload_grocery_list', {
+        method: 'POST',
+        body: formData
+    })
+    .then(r => r.json())
+    .then(data => {
+        clearInterval(ticker);
+        progressFill.style.width = '100%';
+        progressText.textContent = 'Done!';
+
+        setTimeout(() => {
+            progress.style.display = 'none';
+            btn.disabled = false;
+            btn.textContent = '🔍 Extract & Find Items';
+
+            if (!data.success) {
+                showToast('❌ ' + data.message);
+                return;
+            }
+            renderOcrResults(data);
+        }, 600);
+    })
+    .catch(() => {
+        clearInterval(ticker);
+        progress.style.display = 'none';
+        btn.disabled = false;
+        btn.textContent = '🔍 Extract & Find Items';
+        showToast('❌ Network error. Please try again.');
+    });
+}
+
+function renderOcrResults(data) {
+    const resultsEl     = document.getElementById('ocr-results');
+    const foundCountEl  = document.getElementById('ocr-found-count');
+    const missingCountEl= document.getElementById('ocr-missing-count');
+    const foundListEl   = document.getElementById('ocr-found-list');
+    const missingListEl = document.getElementById('ocr-missing-list');
+    const addAllBtn     = document.getElementById('add-all-btn');
+
+    foundCountEl.textContent  = data.found_count;
+    missingCountEl.textContent = data.missing_count;
+
+    ocrFoundItems = data.found || [];
+
+    if (data.found && data.found.length > 0) {
+        foundListEl.innerHTML = `
+            <h4 class="ocr-list-title">✅ Found in Our Store</h4>
+            <div class="ocr-item-list">
+                ${data.found.map(item => `
+                    <div class="ocr-item ocr-item-found">
+                        <img src="${item.image}" alt="${item.name}"
+                             onerror="this.src='/static/images/products/placeholder.png';">
+                        <div class="ocr-item-info">
+                            <span class="ocr-item-name">${item.name}</span>
+                            <span class="ocr-item-price">₹${item.price} ${item.unit}</span>
+                        </div>
+                        <button class="btn-add-cart" onclick="addToCart(${item.id}, '${item.name}', ${item.price}, '${item.image}', this)">
+                            + Add
+                        </button>
+                    </div>
+                `).join('')}
+            </div>
+        `;
+        addAllBtn.style.display = 'block';
+    } else {
+        foundListEl.innerHTML = '';
+        addAllBtn.style.display = 'none';
+    }
+
+    if (data.missing && data.missing.length > 0) {
+        missingListEl.innerHTML = `
+            <h4 class="ocr-list-title" style="color:#c62828;">❌ Not Available</h4>
+            <div class="ocr-missing-chips">
+                ${data.missing.map(name => `<span class="ocr-chip">${name}</span>`).join('')}
+            </div>
+        `;
+    } else {
+        missingListEl.innerHTML = '';
+    }
+
+    resultsEl.style.display = 'block';
+    resultsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    showToast(`🎉 Found ${data.found_count} items, ${data.missing_count} not available.`);
+}
+
+function addAllFoundToCart() {
+    if (!ocrFoundItems.length) return;
+    ocrFoundItems.forEach(item => {
+        addToCart(item.id, item.name, item.price, item.image, null);
+    });
+    showToast(`🛒 ${ocrFoundItems.length} items added to cart!`);
+    toggleCart();
+}
+
+/* ── Toast ──────────────────────────────────────────────────────────────── */
+function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2800);
+}
+</script>
+
+</body>
+</html>

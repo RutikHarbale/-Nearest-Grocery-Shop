@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>About | Nearest Grocery Shop</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="navbar">
+    <a href="/" class="logo">🛒 NearestGrocery</a>
+    <div class="nav-right">
+        <a href="/" class="btn btn-outline-sm" style="border:none;">Home</a>
+        <a href="/about" class="btn btn-outline-sm" style="border:none; font-weight:bold;">About</a>
+        {% if session.get('user') %}
+            <a href="/profile" class="btn btn-outline-sm" style="border:none;">Profile</a>
+            <span class="nav-user" style="margin: 0 10px;">👋 {{ session['user']['username'] }}</span>
+            <a href="/logout" class="btn btn-outline-sm">Logout</a>
+        {% else %}
+            <a href="/login" class="btn btn-outline-sm">Login</a>
+            <a href="/register" class="btn btn-green-sm">Register</a>
+        {% endif %}
+    </div>
+</nav>
+
+<section class="hero">
+    <div class="hero-content">
+        <h1>About Us</h1>
+        <p>We connect you directly to your nearest local grocery stores to provide fast and fresh deliveries.</p>
+    </div>
+</section>
+
+</body>
+</html>

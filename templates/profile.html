@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profile Hub | Nearest Grocery Shop</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .profile-page {
+            max-width: 1000px;
+            margin: 40px auto;
+            padding: 20px;
+        }
+        .profile-section-title {
+            font-size: 2.2rem;
+            color: var(--primary-color);
+            margin-bottom: 30px;
+            font-weight: 800;
+        }
+        .profile-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+        @media(max-width: 768px) {
+            .profile-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .profile-box {
+            background: var(--bg-card);
+            border-radius: var(--border-radius);
+            padding: 30px;
+            box-shadow: var(--card-shadow);
+            border: 1px solid var(--border-color);
+            backdrop-filter: blur(10px);
+        }
+        .profile-box h3 {
+            font-size: 1.4rem;
+            color: var(--text-main);
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f1f8e9;
+        }
+        .profile-info {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .info-item label {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        .info-item p {
+            font-size: 1.1rem;
+            color: var(--text-main);
+            font-weight: 500;
+        }
+        
+        .nav-header {
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+        }
+    </style>
+</head>
+<body>
+<nav class="navbar">
+    <a href="/" class="logo">🛒 NearestGrocery</a>
+    <div class="nav-right">
+        <a href="/" class="btn btn-outline-sm" style="border:none;">Home</a>
+        <a href="/about" class="btn btn-outline-sm" style="border:none;">About</a>
+        {% if session.get('user') %}
+            <a href="/profile" class="btn btn-outline-sm" style="border:none;">Profile</a>
+            <span class="nav-user" style="margin: 0 10px;">👋 {{ session['user']['username'] }}</span>
+            <a href="/logout" class="btn btn-outline-sm">Logout</a>
+        {% else %}
+            <a href="/login" class="btn btn-outline-sm">Login</a>
+            <a href="/register" class="btn btn-green-sm">Register</a>
+        {% endif %}
+    </div>
+</nav>
+
+    <div class="profile-page">
+        <form method="post" action="/profile">
+        <div class="nav-header" style="justify-content:flex-start;">
+            <a href="/" class="btn btn-outline">← Back to Home</a>
+        </div>
+        
+        <h1 class="profile-section-title">My Profile Hub</h1>
+        
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <div class="profile-grid">
+            <!-- Account Info Section -->
+            <div class="profile-box">
+                <h3>Account Details</h3>
+                <div class="profile-info">
+                    <div class="info-item">
+                        <label>Username</label>
+                        <input type="text" name="username" class="form-control" value="{{ current_user.username }}" required>
+                    </div>
+                    <div class="info-item">
+                        <label>Email Address</label>
+                        <input type="email" name="email" class="form-control" value="{{ current_user.email }}" required>
+                    </div>
+                    <div class="info-item">
+                        <label>Role</label>
+                        <p style="text-transform: capitalize;">{{ current_user.role }}</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Edit Delivery Address Section -->
+            <div class="profile-box">
+                <h3>Delivery Address</h3>
+                    <div class="form-group">
+                        <label>Full Name</label>
+                        <input type="text" name="delivery_name" class="form-control" 
+                               value="{{ current_user.delivery_name }}" placeholder="Recipient Name" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Mobile Number</label>
+                        <input type="text" name="mobile" class="form-control" 
+                               value="{{ current_user.mobile }}" placeholder="e.g. 9876543210" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Street Address / Location</label>
+                        <textarea name="delivery_location" class="form-control" rows="3" 
+                                  placeholder="House No, Building, Street, Area" required style="resize:none;">{{ current_user.delivery_location }}</textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>City & Pincode</label>
+                        <input type="text" name="delivery_pincode" class="form-control" 
+                               value="{{ current_user.delivery_pincode }}" placeholder="e.g. Mumbai - 400001" required>
+                    </div>
+                    <button type="submit" class="btn btn-accent" style="width: 100%;">Save Changes</button>
+            </div>
+        </div>
+        </form>
+    </div>
+</body>
+</html>

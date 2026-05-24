@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nearest Grocery Shop</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="navbar">
+    <a href="/" class="logo">🛒 NearestGrocery</a>
+    <div class="nav-right">
+        <a href="/" class="btn btn-outline-sm" style="border:none;">Home</a>
+        <a href="/about" class="btn btn-outline-sm" style="border:none;">About</a>
+        {% if session.get('user') %}
+            <a href="/profile" class="btn btn-outline-sm" style="border:none;">Profile</a>
+            <span class="nav-user" style="margin: 0 10px;">👋 {{ session['user']['username'] }}</span>
+            <a href="/logout" class="btn btn-outline-sm">Logout</a>
+        {% else %}
+            <a href="/login" class="btn btn-outline-sm">Login</a>
+            <a href="/register" class="btn btn-green-sm">Register</a>
+        {% endif %}
+    </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+    <div class="hero-content">
+        <div class="hero-badge">🏪 Local Grocery Delivery</div>
+        <h1>Find Your Nearest <span class="highlight">Grocery Shop</span> & Order Fresh!</h1>
+        <p>Choose your location, pick a nearby shop, and get fresh groceries delivered to your door.</p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}{% for cat, msg in messages %}
+                <div class="alert alert-{{ cat }}">{{ msg }}</div>
+            {% endfor %}{% endif %}
+        {% endwith %}
+
+        {% if session.get('user') %}
+            {% if session['user']['role'] == 'customer' %}
+                <a href="/location" class="btn btn-accent btn-large">🗺️ Find Shops Near Me</a>
+            {% else %}
+                <a href="/owner_dashboard" class="btn btn-accent btn-large">🏪 Go To Dashboard</a>
+            {% endif %}
+        {% else %}
+            <div style="display:flex; gap:10px; justify-content:center;">
+                <a href="/register?role=customer" class="btn btn-accent btn-large">🛒 Register as Customer</a>
+                <a href="/register?role=owner" class="btn btn-primary btn-large" style="background:#ff9800;">🏪 Register as Owner</a>
+            </div>
+        {% endif %}
+    </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="steps-section">
+    <h2 class="section-title">How It Works</h2>
+    <div class="steps-grid">
+        <div class="step-card">
+            <div class="step-icon">📍</div>
+            <h3>1. Select Location</h3>
+            <p>Choose from Namaskar Chowk, Anand Nagar, or Shree Nagar.</p>
+        </div>
+        <div class="step-card">
+            <div class="step-icon">🏪</div>
+            <h3>2. Pick a Shop</h3>
+            <p>Browse nearby grocery stores and select the one you prefer.</p>
+        </div>
+        <div class="step-card">
+            <div class="step-icon">🛍️</div>
+            <h3>3. Add to Cart</h3>
+            <p>Browse items and add them to your cart instantly.</p>
+        </div>
+    </div>
+</section>
+
+<footer class="footer">
+    &copy; 2026 <strong>Nearest Grocery Shop</strong>. Built with Flask &amp; MongoDB.
+</footer>
+
+</body>
+</html>

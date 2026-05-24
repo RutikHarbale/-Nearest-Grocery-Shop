@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Select Location | Nearest Grocery Shop</title>
+    <meta name="description" content="Choose your location to find the nearest grocery shops in Namaskar Chowk, Anand Nagar, or Shree Nagar.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<nav class="navbar">
+    <a href="/" class="logo">🛒 NearestGrocery</a>
+    <div class="nav-right">
+        <a href="/" class="btn btn-outline-sm" style="border:none;">Home</a>
+        <a href="/about" class="btn btn-outline-sm" style="border:none;">About</a>
+        {% if session.get('user') %}
+            <a href="/profile" class="btn btn-outline-sm" style="border:none;">Profile</a>
+            <span class="nav-user" style="margin: 0 10px;">👋 {{ session['user']['username'] }}</span>
+            <a href="/logout" class="btn btn-outline-sm">Logout</a>
+        {% else %}
+            <a href="/login" class="btn btn-outline-sm">Login</a>
+            <a href="/register" class="btn btn-green-sm">Register</a>
+        {% endif %}
+    </div>
+</nav>
+
+<div class="page-header">
+    <div class="breadcrumb"><a href="/">Home</a> › Select Location</div>
+    <h1>📍 Where are you?</h1>
+    <p>Select your location to see nearby grocery shops sorted by distance.</p>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+<div class="container" style="padding-bottom:0;">
+    {% for cat, msg in messages %}
+    <div class="alert alert-{{ cat }}">{{ msg }}</div>
+    {% endfor %}
+</div>
+{% endif %}
+{% endwith %}
+
+<!-- GPS Status Banner -->
+<div class="container" style="padding-bottom:0; padding-top:16px;">
+    <div class="gps-banner" id="gps-banner">
+        <span id="gps-icon">📡</span>
+        <span id="gps-text">Detecting your location to sort shops by distance…</span>
+    </div>
+</div>
+
+<div class="location-grid container">
+    {% for card in location_cards %}
+    <a href="{{ card.url }}" class="loc-card loc-active" id="loc-{{ card.key }}"
+       data-key="{{ card.key }}" data-lat="{{ card.lat }}" data-lng="{{ card.lng }}">
+        <div class="loc-emoji">{{ card.emoji }}</div>
+        <h3>{{ card.name }}</h3>
+        <p>{{ card.description }}</p>
+        <div class="loc-meta">
+            <span class="loc-shops-count">🏪 {{ card.shop_count }} shops</span>
+            <span class="loc-open-count">🟢 {{ card.open_count }} open</span>
+        </div>
+        <span class="loc-badge live">✅ Available</span>
+    </a>
+    {% endfor %}
+</div>
+
+<footer class="footer">
+    &copy; 2026 <strong>Nearest Grocery Shop</strong>. Built with Flask &amp; MongoDB.
+</footer>
+
+<script>
+// GPS detection – updates links with lat/lng before navigation
+(function () {
+    const banner   = document.getElementById('gps-banner');
+    const gpsText  = document.getElementById('gps-text');
+    const gpsIcon  = document.getElementById('gps-icon');
+    const cards    = document.querySelectorAll('.loc-card[data-lat]');
+
+    function setGpsStatus(success, msg) {
+        gpsIcon.textContent = success ? '✅' : '⚠️';
+        gpsText.textContent = msg;
+        banner.classList.toggle('gps-success', success);
+        banner.classList.toggle('gps-warn', !success);
+    }
+
+    function attachCoords(lat, lng) {
+        cards.forEach(card => {
+            const base = card.getAttribute('href').split('?')[0];
+            const key  = card.dataset.key;
+            card.setAttribute('href', `${base}?loc=${key}&lat=${lat}&lng=${lng}`);
+        });
+    }
+
+    if (!navigator.geolocation) {
+        setGpsStatus(false, 'GPS not supported by your browser. Showing default distances.');
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+        function (pos) {
+            const { latitude: lat, longitude: lng } = pos.coords;
+            attachCoords(lat.toFixed(6), lng.toFixed(6));
+            setGpsStatus(true, `Location detected (${lat.toFixed(4)}, ${lng.toFixed(4)}). Shops sorted nearest → farthest.`);
+        },
+        function (err) {
+            const msgs = {
+                1: 'Location permission denied. Enable GPS for accurate distances.',
+                2: 'Unable to determine your location. Using default distances.',
+                3: 'Location request timed out. Using default distances.',
+            };
+            setGpsStatus(false, msgs[err.code] || 'GPS unavailable. Using default distances.');
+        },
+        { timeout: 8000, enableHighAccuracy: true }
+    );
+
+    // Card click highlight
+    cards.forEach(card => {
+        card.addEventListener('click', function () {
+            cards.forEach(c => c.classList.remove('loc-selected'));
+            this.classList.add('loc-selected');
+        });
+    });
+})();
+</script>
+
+</body>
+</html>
