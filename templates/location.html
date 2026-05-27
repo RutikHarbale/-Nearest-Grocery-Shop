@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Select Location | Nearest Grocery Shop</title>
-    <meta name="description" content="Choose your location to find the nearest grocery shops in Namaskar Chowk, Anand Nagar, or Shree Nagar.">
+    <meta name="description" content="Choose your location to find the nearest grocery shops in Nanded City, Waghala, or Degloor Naka.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -43,6 +43,15 @@
 {% endif %}
 {% endwith %}
 
+<!-- Location Search Bar -->
+<div class="location-search-section">
+    <div class="location-search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="location-search" class="location-search-input" placeholder="Search locations in Nanded (e.g. City, Waghala, Degloor)..." autocomplete="off">
+        <button type="button" id="search-clear" class="search-clear-btn">✖</button>
+    </div>
+</div>
+
 <!-- GPS Status Banner -->
 <div class="container" style="padding-bottom:0; padding-top:16px;">
     <div class="gps-banner" id="gps-banner">
@@ -67,6 +76,11 @@
     {% endfor %}
 </div>
 
+<div class="loc-no-results container" id="no-results-msg">
+    <h3>😕 No locations matched your search</h3>
+    <p>Try searching for "Nanded City", "Waghala", or "Degloor".</p>
+</div>
+
 <footer class="footer">
     &copy; 2026 <strong>Nearest Grocery Shop</strong>. Built with Flask &amp; MongoDB.
 </footer>
@@ -78,6 +92,9 @@
     const gpsText  = document.getElementById('gps-text');
     const gpsIcon  = document.getElementById('gps-icon');
     const cards    = document.querySelectorAll('.loc-card[data-lat]');
+    const searchInput = document.getElementById('location-search');
+    const clearBtn = document.getElementById('search-clear');
+    const noResults = document.getElementById('no-results-msg');
 
     function setGpsStatus(success, msg) {
         gpsIcon.textContent = success ? '✅' : '⚠️';
@@ -96,25 +113,24 @@
 
     if (!navigator.geolocation) {
         setGpsStatus(false, 'GPS not supported by your browser. Showing default distances.');
-        return;
+    } else {
+        navigator.geolocation.getCurrentPosition(
+            function (pos) {
+                const { latitude: lat, longitude: lng } = pos.coords;
+                attachCoords(lat.toFixed(6), lng.toFixed(6));
+                setGpsStatus(true, `Location detected (${lat.toFixed(4)}, ${lng.toFixed(4)}). Shops sorted nearest → farthest.`);
+            },
+            function (err) {
+                const msgs = {
+                    1: 'Location permission denied. Enable GPS for accurate distances.',
+                    2: 'Unable to determine your location. Using default distances.',
+                    3: 'Location request timed out. Using default distances.',
+                };
+                setGpsStatus(false, msgs[err.code] || 'GPS unavailable. Using default distances.');
+            },
+            { timeout: 8000, enableHighAccuracy: true }
+        );
     }
-
-    navigator.geolocation.getCurrentPosition(
-        function (pos) {
-            const { latitude: lat, longitude: lng } = pos.coords;
-            attachCoords(lat.toFixed(6), lng.toFixed(6));
-            setGpsStatus(true, `Location detected (${lat.toFixed(4)}, ${lng.toFixed(4)}). Shops sorted nearest → farthest.`);
-        },
-        function (err) {
-            const msgs = {
-                1: 'Location permission denied. Enable GPS for accurate distances.',
-                2: 'Unable to determine your location. Using default distances.',
-                3: 'Location request timed out. Using default distances.',
-            };
-            setGpsStatus(false, msgs[err.code] || 'GPS unavailable. Using default distances.');
-        },
-        { timeout: 8000, enableHighAccuracy: true }
-    );
 
     // Card click highlight
     cards.forEach(card => {
@@ -122,6 +138,41 @@
             cards.forEach(c => c.classList.remove('loc-selected'));
             this.classList.add('loc-selected');
         });
+    });
+
+    // Search input filtering
+    searchInput.addEventListener('input', function() {
+        const query = this.value.toLowerCase().trim();
+        let visibleCount = 0;
+
+        if (query) {
+            clearBtn.style.display = 'block';
+        } else {
+            clearBtn.style.display = 'none';
+        }
+
+        cards.forEach(card => {
+            const name = card.querySelector('h3').textContent.toLowerCase();
+            const desc = card.querySelector('p').textContent.toLowerCase();
+            if (name.includes(query) || desc.includes(query)) {
+                card.style.display = 'block';
+                visibleCount++;
+            } else {
+                card.style.display = 'none';
+            }
+        });
+
+        if (visibleCount === 0) {
+            noResults.style.display = 'block';
+        } else {
+            noResults.style.display = 'none';
+        }
+    });
+
+    clearBtn.addEventListener('click', function() {
+        searchInput.value = '';
+        searchInput.dispatchEvent(new Event('input'));
+        searchInput.focus();
     });
 })();
 </script>

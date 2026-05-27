@@ -69,6 +69,7 @@
             </div>
             <h3 class="shop-name">{{ shop.name }}</h3>
             <p class="shop-owner">👤 {{ shop.owner }}</p>
+            <p class="shop-contact">📞 {{ shop.phone }}</p>
             {% if shop.status == 'Open' %}
                 <a href="/items?shop_id={{ shop.id }}&loc={{ location_key }}"
                    class="btn btn-green" style="width:100%; margin-top:14px; display:block; text-align:center;">

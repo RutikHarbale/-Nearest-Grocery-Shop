@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Track Order #{{ order._id[:8] }} | Nearest Grocery Shop</title>
+    <meta name="description" content="Track your grocery order status in real time.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<nav class="navbar">
+    <a href="/" class="logo">🛒 NearestGrocery</a>
+    <div class="nav-right">
+        <a href="/" class="btn btn-outline-sm" style="border:none;">Home</a>
+        <a href="/my_orders" class="btn btn-outline-sm" style="border:none;">My Orders</a>
+        {% if session.get('user') %}
+            <span class="nav-user" style="margin: 0 8px;">👋 {{ session['user']['username'] }}</span>
+            <a href="/logout" class="btn btn-outline-sm">Logout</a>
+        {% endif %}
+    </div>
+</nav>
+
+<div class="track-page">
+    <a href="/my_orders" class="track-back">← Back to My Orders</a>
+
+    <div class="track-header">
+        <h1>📍 Order Tracking</h1>
+        <p>Order #{{ order._id[:16] }}…</p>
+    </div>
+
+    <!-- ETA Card -->
+    <div class="eta-card">
+        <div class="eta-icon">🕐</div>
+        <div class="eta-text">
+            <div class="eta-label">Estimated Delivery Time</div>
+            <div class="eta-value" id="eta-value">{{ order.get('estimated_delivery', '30-45 minutes') }}</div>
+        </div>
+    </div>
+
+    <!-- Step Tracker -->
+    <div class="tracker-section">
+        <div class="tracker-title">🚀 Order Progress</div>
+        <div class="tracker-steps" id="tracker-steps">
+            <div class="tracker-progress-line" id="progress-line" style="width:0%;"></div>
+
+            <div class="tracker-step" id="step-placed">
+                <div class="step-circle">📋</div>
+                <div class="step-label">Order<br>Placed</div>
+            </div>
+            <div class="tracker-step" id="step-accepted">
+                <div class="step-circle">✅</div>
+                <div class="step-label">Accepted</div>
+            </div>
+            <div class="tracker-step" id="step-preparing">
+                <div class="step-circle">👨‍🍳</div>
+                <div class="step-label">Preparing</div>
+            </div>
+            <div class="tracker-step" id="step-delivery">
+                <div class="step-circle">🚴</div>
+                <div class="step-label">Out for<br>Delivery</div>
+            </div>
+            <div class="tracker-step" id="step-delivered">
+                <div class="step-circle">🎉</div>
+                <div class="step-label">Delivered</div>
+            </div>
+        </div>
+
+        <div class="auto-refresh-note">
+            <span class="spin-icon">🔄</span>
+            <span>Auto-refreshing every 15 seconds</span>
+            <span id="refresh-countdown" style="font-weight:700; color:var(--green);">15s</span>
+        </div>
+    </div>
+
+    <!-- Current Status Badge -->
+    <div style="text-align:center; margin-bottom:24px;">
+        <div style="font-size:0.8rem; color:var(--muted); font-weight:700; margin-bottom:8px; text-transform:uppercase; letter-spacing:0.5px;">Current Status</div>
+        <span class="status-badge" id="current-status-badge" style="font-size:1rem; padding:10px 28px;">
+            {{ order.get('status', 'Pending') }}
+        </span>
+    </div>
+
+    <!-- Order Details -->
+    <div class="order-detail-card">
+        <h3>🏪 Order Details</h3>
+        <div class="detail-row">
+            <span class="detail-label">Shop</span>
+            <span class="detail-value">{{ order.get('shop', 'N/A') }}</span>
+        </div>
+        <div class="detail-row">
+            <span class="detail-label">Ordered By</span>
+            <span class="detail-value">{{ order.get('user', 'N/A') }}</span>
+        </div>
+        <div class="detail-row">
+            <span class="detail-label">Order Date</span>
+            <span class="detail-value">{{ order.get('timestamp_str', 'N/A') }}</span>
+        </div>
+        <div class="detail-row">
+            <span class="detail-label">Total Amount</span>
+            <span class="detail-value orange">₹{{ order.get('total', 0) }}</span>
+        </div>
+        <div class="detail-row">
+            <span class="detail-label">Items</span>
+            <span class="detail-value">{{ order.get('items', [])|length }} item(s)</span>
+        </div>
+    </div>
+
+    <!-- Items Breakdown -->
+    {% if order.get('items') %}
+    <div class="order-detail-card">
+        <h3>🛍️ Items Ordered</h3>
+        {% for item in order.items %}
+        <div class="detail-row">
+            <span class="detail-label">{{ item.qty }}× {{ item.name }}</span>
+            <span class="detail-value orange">₹{{ (item.price * item.qty) if item.price else '—' }}</span>
+        </div>
+        {% endfor %}
+        <div class="detail-row" style="border-top: 2px solid var(--border); margin-top:8px; padding-top:12px;">
+            <span class="detail-label" style="font-weight:900; color:var(--text);">Total</span>
+            <span class="detail-value orange" style="font-size:1.1rem;">₹{{ order.get('total', 0) }}</span>
+        </div>
+    </div>
+    {% endif %}
+
+    <div style="text-align:center; margin-top:8px;">
+        <a href="/my_orders" class="btn btn-green" style="display:inline-block;">← View All Orders</a>
+        <a href="/location" class="btn btn-accent" style="display:inline-block; margin-left:12px;">+ New Order</a>
+    </div>
+</div>
+
+<footer class="footer">
+    &copy; 2026 <strong>Nearest Grocery Shop</strong>. Built with Flask &amp; MongoDB.
+</footer>
+
+<script>
+// ── Status → step mapping ──────────────────────────────────────────────────
+const STATUS_STEPS = {
+    'Pending':          0,
+    'placed':           0,
+    'Accepted':         1,
+    'Preparing':        2,
+    'Out for Delivery': 3,
+    'Delivered':        4,
+};
+
+const STATUS_BADGE_CLASS = {
+    'Pending':          'badge-pending',
+    'placed':           'badge-placed',
+    'Accepted':         'badge-accepted',
+    'Preparing':        'badge-preparing',
+    'Out for Delivery': 'badge-delivery',
+    'Delivered':        'badge-delivered',
+};
+
+const STEP_IDS = ['step-placed','step-accepted','step-preparing','step-delivery','step-delivered'];
+const PROGRESS_WIDTHS = ['0%', '25%', '50%', '75%', '100%'];
+
+let currentStatus = "{{ order.get('status', 'Pending') }}";
+const orderId     = "{{ order._id }}";
+
+function applyStatus(status) {
+    const stepIdx = STATUS_STEPS[status] !== undefined ? STATUS_STEPS[status] : 0;
+
+    // Update step classes
+    STEP_IDS.forEach((id, i) => {
+        const el = document.getElementById(id);
+        el.classList.remove('step-done', 'step-active');
+        if (i < stepIdx)       el.classList.add('step-done');
+        else if (i === stepIdx) el.classList.add('step-active');
+    });
+
+    // Update progress line width
+    const line = document.getElementById('progress-line');
+    if (line) line.style.width = PROGRESS_WIDTHS[stepIdx] || '0%';
+
+    // Update badge
+    const badge = document.getElementById('current-status-badge');
+    badge.className = 'status-badge ' + (STATUS_BADGE_CLASS[status] || 'badge-pending');
+    const icons = {'Pending':'⏳','placed':'⏳','Accepted':'✅','Preparing':'👨‍🍳','Out for Delivery':'🚴','Delivered':'🎉'};
+    badge.textContent = (icons[status] || '') + ' ' + (status === 'placed' ? 'Pending' : status);
+}
+
+// Initial render
+applyStatus(currentStatus);
+
+// ── Auto-refresh countdown & polling ────────────────────────────────────────
+let countdown = 15;
+const countdownEl = document.getElementById('refresh-countdown');
+
+async function pollStatus() {
+    try {
+        const res  = await fetch('/api/order_status/' + orderId);
+        const data = await res.json();
+        if (data.success && data.status !== currentStatus) {
+            currentStatus = data.status;
+            applyStatus(currentStatus);
+            // Update ETA
+            if (data.estimated_delivery) {
+                document.getElementById('eta-value').textContent = data.estimated_delivery;
+            }
+        }
+    } catch (e) { /* silent fail */ }
+}
+
+const interval = setInterval(() => {
+    countdown--;
+    if (countdownEl) countdownEl.textContent = countdown + 's';
+    if (countdown <= 0) {
+        countdown = 15;
+        pollStatus();
+    }
+}, 1000);
+
+// Poll immediately on page load to sync
+pollStatus();
+</script>
+</body>
+</html>

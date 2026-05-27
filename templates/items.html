@@ -50,18 +50,25 @@
 <div class="cart-overlay" id="cart-overlay" onclick="toggleCart()"></div>
 
 <!-- ══ PAGE HEADER ═════════════════════════════════════════════════════════ -->
-<div class="page-header" style="background: linear-gradient(135deg,#e65100,#bf360c);">
-    <div class="breadcrumb" style="color:rgba(255,255,255,0.7);">
-        <a href="/" style="color:#fff;">Home</a> ›
-        <a href="/location" style="color:#fff;">Location</a> ›
-        <a href="/shops?loc={{ loc }}" style="color:#fff;">Shops</a> ›
-        <span style="color:#fff;">{{ shop.name }}</span>
+<div class="page-header" style="background: linear-gradient(135deg,#e65100,#bf360c); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 20px;">
+    <div>
+        <div class="breadcrumb" style="color:rgba(255,255,255,0.7); margin-bottom: 8px;">
+            <a href="/" style="color:#fff;">Home</a> ›
+            <a href="/location" style="color:#fff;">Location</a> ›
+            <a href="/shops?loc={{ loc }}" style="color:#fff;">Shops</a> ›
+            <span style="color:#fff;">{{ shop.name }}</span>
+        </div>
+        <h1 style="color:#fff; margin-bottom: 4px;">🏪 {{ shop.name }}</h1>
+        <p style="color:rgba(255,255,255,0.8);">
+            Browse {{ items|length }} fresh grocery items · 📍 {{ shop.distance }} away
+            {% if shop.status == 'Open' %}· 🟢 Open Now{% else %}· 🔴 Currently Closed{% endif %}
+        </p>
     </div>
-    <h1 style="color:#fff;">🏪 {{ shop.name }}</h1>
-    <p style="color:rgba(255,255,255,0.8);">
-        Browse {{ items|length }} fresh grocery items · 📍 {{ shop.distance }} away
-        {% if shop.status == 'Open' %}· 🟢 Open Now{% else %}· 🔴 Currently Closed{% endif %}
-    </p>
+    <div>
+        <button class="btn btn-accent" onclick="revealUploadSection()" style="background: #fff; color: #bf360c; border: none; font-weight: 800; padding: 12px 24px; border-radius: 50px; box-shadow: 0 4px 14px rgba(0,0,0,0.15); display: inline-flex; align-items: center; gap: 8px; cursor: pointer; transition: all 0.25s ease;">
+            📄 Extract &amp; Find Items
+        </button>
+    </div>
 </div>
 
 <!-- ══ MAIN CONTENT ════════════════════════════════════════════════════════ -->
@@ -76,59 +83,78 @@
     {% endwith %}
 
     <!-- ── GROCERY LIST UPLOAD SECTION ─────────────────────────────────── -->
-    <div class="upload-section" id="upload-section">
-        <div class="upload-icon">📄</div>
-        <h3>Upload Your Grocery List</h3>
-        <p>Upload a photo or PDF of your grocery list — we'll find the items automatically!</p>
-        <p class="upload-formats">Accepted: <strong>JPG, JPEG, PNG, PDF</strong> &nbsp;·&nbsp; Max size: 16 MB</p>
+    <div class="upload-section" id="upload-section" style="display: none; margin-bottom: 40px; animation: fadeInUp 0.4s ease;">
+        <div class="upload-icon" style="cursor: pointer;" onclick="triggerFileInput()">📄</div>
+        <h3 style="font-size: 1.5rem; margin-bottom: 8px;">Upload Shopping List</h3>
+        <p style="font-size: 0.95rem; color: var(--muted); margin-bottom: 20px;">Upload a list format or image, and we'll automatically create your order and match catalogue items.</p>
 
-        <div class="upload-form-wrap">
-            <div class="file-input-wrap">
-                <label class="file-input-label" for="grocery-file-input" id="grocery-file-label">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
-                        <polyline points="17 8 12 3 7 8"/>
-                        <line x1="12" y1="3" x2="12" y2="15"/>
-                    </svg>
-                    Choose File (PDF / Image)
-                </label>
-                <input type="file" id="grocery-file-input" name="grocery_file"
-                       accept=".pdf,.jpg,.jpeg,.png" onchange="groceryFileChosen(this)">
-            </div>
-            <span class="file-chosen" id="grocery-file-chosen"></span>
-            <button class="btn-upload" id="grocery-upload-btn" onclick="uploadGroceryList()" disabled>
+        <!-- Drag and Drop Area -->
+        <div class="drag-drop-area" id="drag-drop-area" 
+             ondragover="handleDragOver(event)" 
+             ondragleave="handleDragLeave(event)" 
+             ondrop="handleDrop(event)" 
+             onclick="triggerFileInput()"
+             style="border: 2px dashed #ffb74d; border-radius: 16px; padding: 40px 20px; background: #fff8e1; transition: all 0.3s ease; cursor: pointer; margin-bottom: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#e65100" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            <span style="font-weight: 700; color: #e65100; font-size: 1.1rem;">Drag and drop your file here</span>
+            <span style="color: var(--muted); font-size: 0.9rem;">OR</span>
+            <button class="btn btn-outline-sm" type="button" style="border-color: #ffb74d; color: #e65100; pointer-events: none;">Choose File</button>
+            <input type="file" id="grocery-file-input" name="grocery_file" accept=".pdf,.xlsx,.csv,.txt,.png,.jpg,.jpeg" onchange="groceryFileChosen(this)" style="display: none;">
+        </div>
+
+        <p class="upload-formats" style="font-size: 0.85rem; color: var(--muted); margin-bottom: 20px;">
+            Supported: <strong>PDF | Excel | CSV | TXT</strong> (Images supported with OCR) · Max: 16 MB
+        </p>
+
+        <div class="upload-form-wrap" style="display: flex; flex-direction: column; align-items: center; gap: 12px;">
+            <span class="file-chosen" id="grocery-file-chosen" style="display: none; font-weight: 700; color: var(--green); margin-bottom: 10px; font-size: 0.95rem;"></span>
+            <button class="btn-upload" id="grocery-upload-btn" onclick="uploadGroceryList()" disabled style="width: 100%; max-width: 320px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;">
                 🔍 Extract &amp; Find Items
             </button>
         </div>
 
         <!-- Upload progress -->
-        <div class="upload-progress" id="upload-progress" style="display:none;">
-            <div class="progress-bar-track">
-                <div class="progress-bar-fill" id="progress-bar-fill"></div>
+        <div class="upload-progress" id="upload-progress" style="display:none; margin-top: 20px;">
+            <div class="progress-bar-track" style="height: 10px; background: #ffe0b2; border-radius: 5px; overflow: hidden; width: 100%; max-width: 480px; margin: 0 auto;">
+                <div class="progress-bar-fill" id="progress-bar-fill" style="height: 100%; background: linear-gradient(90deg, var(--orange), var(--orange-dark)); width: 0%; transition: width 0.3s ease;"></div>
             </div>
-            <p class="progress-text" id="progress-text">Uploading &amp; processing…</p>
+            <p class="progress-text" id="progress-text" style="font-size: 0.85rem; color: var(--muted); margin-top: 8px; font-weight: 600;">Uploading file…</p>
         </div>
 
-        <!-- OCR Results -->
-        <div class="ocr-results" id="ocr-results" style="display:none;">
-            <div class="ocr-summary">
-                <div class="ocr-stat ocr-found">
-                    <span class="ocr-stat-num" id="ocr-found-count">0</span>
-                    <span class="ocr-stat-label">Items Found</span>
+        <!-- Upload Status/Indicator -->
+        <div id="upload-status-indicator" style="display: none; padding: 12px; border-radius: 8px; margin-top: 20px; font-weight: 700; font-size: 0.95rem; text-align: center; max-width: 480px; margin-left: auto; margin-right: auto;"></div>
+
+        <!-- Extraction Results -->
+        <div class="ocr-results" id="ocr-results" style="display:none; margin-top: 30px; border-top: 2px solid #ffe0b2; padding-top: 24px;">
+            <div style="background: #e8f5e9; border-radius: 12px; padding: 20px; border: 1px solid #c8e6c9; margin-bottom: 24px; text-align: center;">
+                <div style="font-size: 2.2rem; margin-bottom: 8px;">🎉</div>
+                <h4 style="font-size: 1.25rem; font-weight: 800; color: #2e7d32; margin-bottom: 4px;">Order Automatically Generated!</h4>
+                <p style="font-size: 0.9rem; color: #558b2f; margin-bottom: 12px;" id="order-success-msg"></p>
+                <div id="order-meta-info" style="font-size: 0.85rem; color: #33691e; display: inline-block; text-align: left; background: #fff; padding: 12px 18px; border-radius: 8px; border: 1.5px solid #a5d6a7; margin-bottom: 16px;"></div>
+                <div>
+                    <a href="#" class="btn btn-green" id="track-order-btn" style="background: #2e7d32; border-color: #2e7d32; font-weight: 800; padding: 10px 24px; font-size: 0.95rem;">
+                        📦 Track My Order
+                    </a>
                 </div>
-                <div class="ocr-stat ocr-missing">
-                    <span class="ocr-stat-num" id="ocr-missing-count">0</span>
-                    <span class="ocr-stat-label">Not Available</span>
+            </div>
+
+            <div class="ocr-summary" style="display: flex; gap: 16px; justify-content: center; margin-bottom: 20px;">
+                <div class="ocr-stat ocr-found" style="background: #fff; border: 1.5px solid #c8e6c9; border-radius: 12px; padding: 12px 24px; text-align: center; min-width: 120px;">
+                    <span class="ocr-stat-num" id="ocr-found-count" style="display: block; font-size: 2rem; font-weight: 900; color: #2e7d32;">0</span>
+                    <span class="ocr-stat-label" style="font-size: 0.75rem; font-weight: 700; color: var(--muted); text-transform: uppercase;">Matched Items</span>
+                </div>
+                <div class="ocr-stat ocr-missing" style="background: #fff; border: 1.5px solid #ffcdd2; border-radius: 12px; padding: 12px 24px; text-align: center; min-width: 120px;">
+                    <span class="ocr-stat-num" id="ocr-missing-count" style="display: block; font-size: 2rem; font-weight: 900; color: #c62828;">0</span>
+                    <span class="ocr-stat-label" style="font-size: 0.75rem; font-weight: 700; color: var(--muted); text-transform: uppercase;">Unmatched</span>
                 </div>
             </div>
 
             <div id="ocr-found-list"></div>
             <div id="ocr-missing-list"></div>
-
-            <button class="btn btn-green" id="add-all-btn" onclick="addAllFoundToCart()"
-                    style="margin-top:16px; display:none;">
-                🛒 Add All Found Items to Cart
-            </button>
         </div>
     </div>
 
@@ -292,73 +318,137 @@ function placeOrder() {
     });
 }
 
-/* ── Grocery List Upload ─────────────────────────────────────────────────── */
+/* ── Grocery List Upload (Drag and Drop & Automatic Order Generation) ───── */
+function revealUploadSection() {
+    const sect = document.getElementById('upload-section');
+    if (sect.style.display === 'none') {
+        sect.style.display = 'block';
+    }
+    sect.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function triggerFileInput() {
+    document.getElementById('grocery-file-input').click();
+}
+
+function handleDragOver(e) {
+    e.preventDefault();
+    const area = document.getElementById('drag-drop-area');
+    area.style.background = '#ffe0b2';
+    area.style.borderColor = 'var(--orange)';
+}
+
+function handleDragLeave(e) {
+    e.preventDefault();
+    const area = document.getElementById('drag-drop-area');
+    area.style.background = '#fff8e1';
+    area.style.borderColor = '#ffb74d';
+}
+
+function handleDrop(e) {
+    e.preventDefault();
+    const area = document.getElementById('drag-drop-area');
+    area.style.background = '#fff8e1';
+    area.style.borderColor = '#ffb74d';
+    
+    const fileInput = document.getElementById('grocery-file-input');
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        fileInput.files = e.dataTransfer.files;
+        groceryFileChosen(fileInput);
+    }
+}
+
 function groceryFileChosen(input) {
-    const btn      = document.getElementById('grocery-upload-btn');
-    const label    = document.getElementById('grocery-file-label');
-    const chosen   = document.getElementById('grocery-file-chosen');
-    const results  = document.getElementById('ocr-results');
+    const btn = document.getElementById('grocery-upload-btn');
+    const chosen = document.getElementById('grocery-file-chosen');
+    const indicator = document.getElementById('upload-status-indicator');
+    const results = document.getElementById('ocr-results');
+
+    results.style.display = 'none';
+    indicator.style.display = 'none';
 
     if (input.files && input.files[0]) {
         const file = input.files[0];
-        const ext  = file.name.split('.').pop().toLowerCase();
-        const allowed = ['pdf', 'jpg', 'jpeg', 'png'];
+        const ext = file.name.split('.').pop().toLowerCase();
+        const allowed = ['pdf', 'xlsx', 'csv', 'txt', 'png', 'jpg', 'jpeg'];
 
         if (!allowed.includes(ext)) {
-            showToast('❌ Invalid file type. Use PDF, JPG, JPEG, or PNG.');
+            showToast('❌ Invalid file type. Use PDF, Excel, CSV, TXT, or Image.');
             input.value = '';
             btn.disabled = true;
-            return;
-        }
-        if (file.size > 16 * 1024 * 1024) {
-            showToast('❌ File too large. Max size is 16 MB.');
-            input.value = '';
-            btn.disabled = true;
+            chosen.style.display = 'none';
             return;
         }
 
-        label.innerHTML = `✅ ${file.name}`;
-        label.style.borderColor = 'var(--green)';
-        label.style.color = 'var(--green)';
-        chosen.textContent = `${(file.size / 1024).toFixed(1)} KB · ${ext.toUpperCase()}`;
+        if (file.size > 16 * 1024 * 1024) {
+            showToast('❌ File is too large. Maximum size allowed is 16 MB.');
+            input.value = '';
+            btn.disabled = true;
+            chosen.style.display = 'none';
+            return;
+        }
+
+        chosen.textContent = `Selected: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
         chosen.style.display = 'block';
+        chosen.style.color = 'var(--green)';
         btn.disabled = false;
-        results.style.display = 'none';
+        
+        // Show status indicator
+        indicator.textContent = `📄 File ready to process.`;
+        indicator.className = '';
+        indicator.style.display = 'block';
+        indicator.style.background = '#e8f5e9';
+        indicator.style.color = '#2e7d32';
     }
 }
 
 function uploadGroceryList() {
     const fileInput = document.getElementById('grocery-file-input');
-    const progress  = document.getElementById('upload-progress');
+    const progress = document.getElementById('upload-progress');
     const progressFill = document.getElementById('progress-bar-fill');
     const progressText = document.getElementById('progress-text');
-    const btn       = document.getElementById('grocery-upload-btn');
-    const results   = document.getElementById('ocr-results');
+    const btn = document.getElementById('grocery-upload-btn');
+    const results = document.getElementById('ocr-results');
+    const indicator = document.getElementById('upload-status-indicator');
 
     if (!fileInput.files || !fileInput.files[0]) {
         showToast('❌ Please select a file first.');
         return;
     }
 
+    const file = fileInput.files[0];
     const formData = new FormData();
-    formData.append('grocery_file', fileInput.files[0]);
+    formData.append('grocery_file', file);
+    formData.append('shop_id', "{{ shop.id }}");
+    formData.append('shop_name', "{{ shop.name }}");
 
-    // Show progress
+    // Show progress & hide old states
     progress.style.display = 'block';
-    results.style.display  = 'none';
+    results.style.display = 'none';
     btn.disabled = true;
     btn.textContent = '⏳ Processing…';
-    progressFill.style.width = '30%';
-    progressText.textContent = 'Uploading file…';
+    progressFill.style.width = '20%';
+    progressText.textContent = 'Uploading shopping list securely…';
 
-    // Fake progress animation
-    let pct = 30;
+    indicator.textContent = 'Uploading and saving file…';
+    indicator.style.background = '#fff3e0';
+    indicator.style.color = '#e65100';
+    indicator.style.display = 'block';
+
+    // Fake progress ticks
+    let pct = 20;
     const ticker = setInterval(() => {
-        pct = Math.min(pct + 10, 85);
+        pct = Math.min(pct + 8, 90);
         progressFill.style.width = pct + '%';
-        if (pct >= 60) progressText.textContent = 'Extracting text with OCR…';
-        if (pct >= 75) progressText.textContent = 'Matching items in catalogue…';
-    }, 400);
+        if (pct >= 40) {
+            progressText.textContent = 'Reading list structure & items…';
+            indicator.textContent = 'Parsing file rows and content…';
+        }
+        if (pct >= 70) {
+            progressText.textContent = 'Matching items in catalogue…';
+            indicator.textContent = 'Generating order automatically…';
+        }
+    }, 300);
 
     fetch('/api/upload_grocery_list', {
         method: 'POST',
@@ -368,7 +458,7 @@ function uploadGroceryList() {
     .then(data => {
         clearInterval(ticker);
         progressFill.style.width = '100%';
-        progressText.textContent = 'Done!';
+        progressText.textContent = 'Order generated successfully!';
 
         setTimeout(() => {
             progress.style.display = 'none';
@@ -377,10 +467,46 @@ function uploadGroceryList() {
 
             if (!data.success) {
                 showToast('❌ ' + data.message);
+                indicator.textContent = '❌ Parsing failed: ' + data.message;
+                indicator.style.background = '#ffebee';
+                indicator.style.color = '#c62828';
                 return;
             }
+
+            if (data.warning || data.missing_count > 0 || !data.items || data.items.length === 0) {
+                indicator.textContent = '⚠ Some items could not be identified completely. Extracted valid items successfully. Please review and edit before placing your order.';
+                indicator.style.background = '#fff3e0';
+                indicator.style.color = '#e65100';
+            } else {
+                indicator.textContent = '✅ Extraction completed successfully!';
+                indicator.style.background = '#e8f5e9';
+                indicator.style.color = '#2e7d32';
+            }
+
+            // Set global order state
+            currentUploadedOrderItems = data.items || [];
+            currentUploadedOrderId = data.order_id;
+            currentCustomerName = data.customer_name || '';
+            currentCustomerPhone = data.phone || '';
+            currentCustomerAddress = data.address || '';
+
+            // Show Results
+            document.getElementById('ocr-found-count').textContent = data.found_count;
+            document.getElementById('ocr-missing-count').textContent = data.missing_count;
+            
+            // Build the success order details
+            document.getElementById('order-success-msg').innerHTML = 
+                `Your order was automatically submitted to <strong>{{ shop.name }}</strong>!`;
+            
+            updateOrderMetaInfoDisplay(data.total);
+
+            // Update Track My Order link
+            const trackBtn = document.getElementById('track-order-btn');
+            trackBtn.href = `/track_order/${data.order_id}`;
+
             renderOcrResults(data);
-        }, 600);
+            showToast('🎉 Order ID #' + data.order_id.slice(0, 8) + ' created automatically!');
+        }, 500);
     })
     .catch(() => {
         clearInterval(ticker);
@@ -388,70 +514,200 @@ function uploadGroceryList() {
         btn.disabled = false;
         btn.textContent = '🔍 Extract & Find Items';
         showToast('❌ Network error. Please try again.');
+        indicator.textContent = '❌ Network error.';
+        indicator.style.background = '#ffebee';
+        indicator.style.color = '#c62828';
+    });
+}
+
+let currentUploadedOrderItems = [];
+let currentUploadedOrderId = '';
+let currentCustomerName = '';
+let currentCustomerPhone = '';
+let currentCustomerAddress = '';
+
+function updateOrderMetaInfoDisplay(total) {
+    const metaHtml = `
+        <div><strong>Order ID:</strong> #${currentUploadedOrderId}</div>
+        <div><strong>Customer:</strong> ${currentCustomerName}</div>
+        <div><strong>Phone Number:</strong> ${currentCustomerPhone}</div>
+        <div><strong>Address:</strong> ${currentCustomerAddress}</div>
+        <div><strong>Total Estimated Cost:</strong> ₹${total}</div>
+        <div><strong>Extracted Date & Time:</strong> ${new Date().toLocaleString()}</div>
+    `;
+    document.getElementById('order-meta-info').innerHTML = metaHtml;
+}
+
+function updateUploadedOrderItemName(index, newName) {
+    if (currentUploadedOrderItems[index]) {
+        currentUploadedOrderItems[index].name = newName;
+    }
+}
+
+function updateUploadedOrderItemQty(index, newQty) {
+    if (currentUploadedOrderItems[index]) {
+        currentUploadedOrderItems[index].qty_str = newQty;
+        currentUploadedOrderItems[index].qty = newQty;
+    }
+}
+
+function deleteUploadedOrderItem(index) {
+    currentUploadedOrderItems.splice(index, 1);
+    renderOcrResults({ items: currentUploadedOrderItems, order_id: currentUploadedOrderId });
+}
+
+function addCustomItemToUploadedOrder() {
+    currentUploadedOrderItems.push({
+        id: "custom_" + Math.random().toString(36).substr(2, 9),
+        name: "New Item",
+        price: 0,
+        unit: "",
+        qty: "1",
+        qty_str: "1",
+        image: "/static/images/products/placeholder.png",
+        is_custom: true
+    });
+    renderOcrResults({ items: currentUploadedOrderItems, order_id: currentUploadedOrderId });
+}
+
+function saveUploadedOrderChanges() {
+    if (!currentUploadedOrderId) return;
+    
+    const overlay = document.getElementById('loading-overlay') || { classList: { add: () => {}, remove: () => {} } };
+    overlay.classList.add('show');
+    
+    fetch('/api/update_uploaded_order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            order_id: currentUploadedOrderId,
+            items: currentUploadedOrderItems
+        })
+    })
+    .then(r => r.json())
+    .then(data => {
+        overlay.classList.remove('show');
+        if (data.success) {
+            showToast('✅ Order updated successfully!');
+            updateOrderMetaInfoDisplay(data.new_total);
+            renderOcrResults({ items: currentUploadedOrderItems, order_id: currentUploadedOrderId });
+        } else {
+            showToast('❌ ' + data.message);
+        }
+    })
+    .catch(() => {
+        overlay.classList.remove('show');
+        showToast('❌ Network error. Please try again.');
     });
 }
 
 function renderOcrResults(data) {
-    const resultsEl     = document.getElementById('ocr-results');
-    const foundCountEl  = document.getElementById('ocr-found-count');
-    const missingCountEl= document.getElementById('ocr-missing-count');
-    const foundListEl   = document.getElementById('ocr-found-list');
+    const resultsEl = document.getElementById('ocr-results');
+    const foundListEl = document.getElementById('ocr-found-list');
     const missingListEl = document.getElementById('ocr-missing-list');
-    const addAllBtn     = document.getElementById('add-all-btn');
 
-    foundCountEl.textContent  = data.found_count;
-    missingCountEl.textContent = data.missing_count;
+    // Clear old missing element
+    missingListEl.innerHTML = '';
 
-    ocrFoundItems = data.found || [];
+    const items = currentUploadedOrderItems || [];
+    
+    // Dynamically update the summary count statistics
+    let foundCount = 0;
+    let missingCount = 0;
+    items.forEach(item => {
+        if (item.is_custom) {
+            missingCount++;
+        } else {
+            foundCount++;
+        }
+    });
+    
+    const foundCountEl = document.getElementById('ocr-found-count');
+    if (foundCountEl) foundCountEl.textContent = foundCount;
+    const missingCountEl = document.getElementById('ocr-missing-count');
+    if (missingCountEl) missingCountEl.textContent = missingCount;
 
-    if (data.found && data.found.length > 0) {
+    if (items.length === 0) {
         foundListEl.innerHTML = `
-            <h4 class="ocr-list-title">✅ Found in Our Store</h4>
-            <div class="ocr-item-list">
-                ${data.found.map(item => `
-                    <div class="ocr-item ocr-item-found">
-                        <img src="${item.image}" alt="${item.name}"
-                             onerror="this.src='/static/images/products/placeholder.png';">
-                        <div class="ocr-item-info">
-                            <span class="ocr-item-name">${item.name}</span>
-                            <span class="ocr-item-price">₹${item.price} ${item.unit}</span>
-                        </div>
-                        <button class="btn-add-cart" onclick="addToCart(${item.id}, '${item.name}', ${item.price}, '${item.image}', this)">
-                            + Add
-                        </button>
-                    </div>
-                `).join('')}
+            <div style="text-align: center; padding: 24px; background: #fff8e1; border: 1.5px solid #ffe0b2; border-radius: 12px; margin-bottom: 20px;">
+                <div style="font-size: 1.8rem; margin-bottom: 8px;">ℹ️</div>
+                <p style="font-weight: 700; color: #b78103; margin-bottom: 0;">No items were extracted. Please click "➕ Add Item" below to add them manually.</p>
+            </div>
+            <div style="display: flex; gap: 12px; margin-top: 16px; justify-content: flex-start; flex-wrap: wrap;">
+                <button class="btn" onclick="addCustomItemToUploadedOrder()" style="border: 2px dashed var(--green); color: var(--green); font-weight: 700; background: #e8f5e9; padding: 10px 18px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: all 0.2s; font-size: 0.9rem;">
+                    ➕ Add Item
+                </button>
+                <button class="btn btn-green" onclick="saveUploadedOrderChanges()" style="background: linear-gradient(135deg, var(--green), #1b5e20); color: #fff; font-weight: 800; border: none; padding: 10px 22px; border-radius: 8px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.1); display: flex; align-items: center; gap: 6px; transition: all 0.2s; font-size: 0.9rem;">
+                    💾 Save Changes
+                </button>
             </div>
         `;
-        addAllBtn.style.display = 'block';
     } else {
-        foundListEl.innerHTML = '';
-        addAllBtn.style.display = 'none';
-    }
+        let itemsHtml = `
+            <h4 class="ocr-list-title" style="margin-top: 24px; font-size: 1.25rem; font-weight: 800; color: var(--text);">📝 Edit Extracted Items</h4>
+            <p style="font-size: 0.85rem; color: var(--muted); margin-bottom: 16px;">You can modify item names, adjust quantity/units, delete items, or add new ones. Click "Save Changes" when done.</p>
+            <div class="ocr-item-list" style="display: flex; flex-direction: column; gap: 12px;">
+        `;
 
-    if (data.missing && data.missing.length > 0) {
-        missingListEl.innerHTML = `
-            <h4 class="ocr-list-title" style="color:#c62828;">❌ Not Available</h4>
-            <div class="ocr-missing-chips">
-                ${data.missing.map(name => `<span class="ocr-chip">${name}</span>`).join('')}
+        items.forEach((item, index) => {
+            const isCustom = item.is_custom || false;
+            const badgeHtml = isCustom 
+                ? `<span style="background:#ffebee; color:#c62828; font-size: 0.75rem; padding: 6px 10px; border-radius: 8px; font-weight:700; display: inline-block; white-space: nowrap;">Custom</span>`
+                : `<span style="background:#e8f5e9; color:#2e7d32; font-size: 0.75rem; padding: 6px 10px; border-radius: 8px; font-weight:700; display: inline-block; white-space: nowrap;">Matched (₹${item.price})</span>`;
+            
+            const qtyVal = item.qty_str || item.qty || '1';
+
+            itemsHtml += `
+                <div class="ocr-item" style="display: flex; align-items: center; gap: 12px; background: #fff; border: 1.5px solid var(--border); border-radius: 12px; padding: 12px 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.02); flex-wrap: wrap;">
+                    <img src="${item.image || '/static/images/products/placeholder.png'}" 
+                         style="width: 48px; height: 48px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border);"
+                         onerror="this.src='/static/images/products/placeholder.png';">
+                    
+                    <div style="flex: 2; min-width: 180px;">
+                        <input type="text" 
+                               value="${item.name}" 
+                               oninput="updateUploadedOrderItemName(${index}, this.value)"
+                               style="width: 100%; padding: 8px 12px; border-radius: 8px; border: 1.5px solid var(--border); font-size: 0.9rem; font-weight: 600;"
+                               placeholder="Item Name">
+                    </div>
+                    
+                    <div style="flex: 1; min-width: 100px; display: flex; align-items: center; gap: 8px;">
+                        <input type="text" 
+                               value="${qtyVal}" 
+                               oninput="updateUploadedOrderItemQty(${index}, this.value)"
+                               style="width: 100%; padding: 8px 12px; border-radius: 8px; border: 1.5px solid var(--border); font-size: 0.9rem; font-weight: 600; text-align: center;"
+                               placeholder="Quantity">
+                    </div>
+
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        ${badgeHtml}
+                        <button class="btn-delete-ocr" 
+                                onclick="deleteUploadedOrderItem(${index})" 
+                                style="background: #fafafa; border: 1px solid #ffcdd2; color: #c62828; cursor: pointer; font-size: 1rem; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; transition: all 0.2s;"
+                                onmouseover="this.style.background='#ffebee'"
+                                onmouseout="this.style.background='#fafafa'"
+                                title="Delete Item">✕</button>
+                    </div>
+                </div>
+            `;
+        });
+
+        itemsHtml += `
+            </div>
+            <div style="display: flex; gap: 12px; margin-top: 20px; justify-content: flex-start; flex-wrap: wrap;">
+                <button class="btn" onclick="addCustomItemToUploadedOrder()" style="border: 2px dashed var(--green); color: var(--green); font-weight: 700; background: #e8f5e9; padding: 10px 18px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: all 0.2s; font-size: 0.9rem;">
+                    ➕ Add Item
+                </button>
+                <button class="btn btn-green" onclick="saveUploadedOrderChanges()" style="background: linear-gradient(135deg, var(--green), #1b5e20); color: #fff; font-weight: 800; border: none; padding: 10px 22px; border-radius: 8px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.1); display: flex; align-items: center; gap: 6px; transition: all 0.2s; font-size: 0.9rem;">
+                    💾 Save Changes
+                </button>
             </div>
         `;
-    } else {
-        missingListEl.innerHTML = '';
+        foundListEl.innerHTML = itemsHtml;
     }
 
     resultsEl.style.display = 'block';
     resultsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    showToast(`🎉 Found ${data.found_count} items, ${data.missing_count} not available.`);
-}
-
-function addAllFoundToCart() {
-    if (!ocrFoundItems.length) return;
-    ocrFoundItems.forEach(item => {
-        addToCart(item.id, item.name, item.price, item.image, null);
-    });
-    showToast(`🛒 ${ocrFoundItems.length} items added to cart!`);
-    toggleCart();
 }
 
 /* ── Toast ──────────────────────────────────────────────────────────────── */

@@ -3,6 +3,10 @@ import re
 import uuid
 import math
 import tempfile
+import datetime
+import csv
+import openpyxl
+import bson
 from flask import (Flask, render_template, request, redirect,
                    url_for, session, flash, jsonify)
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -18,70 +22,72 @@ os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024   # 16 MB
 
-ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'pdf'}
+ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'pdf', 'xlsx', 'csv', 'txt'}
 
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
 # ── MongoDB Setup ─────────────────────────────────────────────────────────────
-MONGO_URI = os.environ.get('MONGO_URI', 'mongodb://localhost:27017/')
-client = MongoClient(MONGO_URI)
+MONGO_URI = os.environ.get('MONGO_URI', 'mongodb+srv://dbRurik:Rutik123@cluster0.dfeobzy.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0')
+client = MongoClient(MONGO_URI, tlsAllowInvalidCertificates=True, serverSelectionTimeoutMS=50000)
 db = client.grocery_app
-users_collection     = db.users
-shops_collection     = db.shops
-orders_collection    = db.orders
-products_collection  = db.products
+users_collection          = db.users
+shops_collection          = db.shops
+orders_collection         = db.orders
+products_collection       = db.products
+uploaded_files_collection = db.uploaded_files
+order_items_collection    = db.order_items
 
 # ── Location definitions ──────────────────────────────────────────────────────
 LOCATIONS = {
-    'namaskar': {
-        'key':         'namaskar',
-        'name':        'Namaskar Chowk',
-        'description': 'Busy market with 5 nearby kirana shops.',
-        'emoji':       '🏪',
-        'lat':         18.4088,
-        'lng':         76.5604,
+    'nanded_city': {
+        'key':         'nanded_city',
+        'name':        'Nanded City',
+        'description': 'Modern township with multiple grocery stores and supermarkets.',
+        'emoji':       '🏙️',
+        'lat':         19.1620,
+        'lng':         77.3178,
     },
-    'anand': {
-        'key':         'anand',
-        'name':        'Anand Nagar',
-        'description': 'Residential colony with trusted grocery stores.',
+    'waghala': {
+        'key':         'waghala',
+        'name':        'Waghala, Nanded',
+        'description': 'Residential area with trusted local kirana shops and daily essentials.',
         'emoji':       '🏘️',
-        'lat':         18.4120,
-        'lng':         76.5650,
+        'lat':         19.1388,
+        'lng':         77.3025,
     },
-    'shree': {
-        'key':         'shree',
-        'name':        'Shree Nagar',
-        'description': 'Modern locality with supermarkets nearby.',
+    'degloor': {
+        'key':         'degloor',
+        'name':        'Degloor Naka, Nanded',
+        'description': 'Busy junction with variety of grocery stores and fresh produce markets.',
         'emoji':       '🛒',
-        'lat':         18.4060,
-        'lng':         76.5580,
+        'lat':         19.1597,
+        'lng':         77.3318,
     },
 }
 
 # ── Static shop data per location ─────────────────────────────────────────────
 SHOPS_BY_LOCATION = {
-    'namaskar': [
-        {'id': 1, 'name': 'Jilawar General Store',  'owner': 'Ramesh Jilawar',  'distance': '0.2 km', 'rating': '4.8', 'status': 'Open',   'lat': 18.4090, 'lng': 76.5606, 'image': 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=600&q=80'},
-        {'id': 2, 'name': 'Sharma Kirana Store',    'owner': 'Deepak Sharma',   'distance': '0.5 km', 'rating': '4.5', 'status': 'Open',   'lat': 18.4095, 'lng': 76.5610, 'image': 'https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=600&q=80'},
-        {'id': 3, 'name': 'Patel General Store',    'owner': 'Kamlesh Patel',   'distance': '0.8 km', 'rating': '4.3', 'status': 'Open',   'lat': 18.4100, 'lng': 76.5615, 'image': 'https://images.unsplash.com/photo-1604719312566-8912e9227c6a?w=600&q=80'},
-        {'id': 4, 'name': 'R.K. Super Mart',        'owner': 'Rakesh Kumar',    'distance': '1.1 km', 'rating': '4.1', 'status': 'Closed', 'lat': 18.4105, 'lng': 76.5620, 'image': 'https://images.unsplash.com/photo-1534723452862-4c874018d66d?w=600&q=80'},
-        {'id': 5, 'name': 'Annapurna Grocery',      'owner': 'Vijay Tiwari',    'distance': '1.4 km', 'rating': '4.0', 'status': 'Open',   'lat': 18.4110, 'lng': 76.5625, 'image': 'https://images.unsplash.com/photo-1519566335946-e6f65f0f4fdf?w=600&q=80'},
+    'nanded_city': [
+        {'id': 1, 'name': 'Jilawar General Store',  'owner': 'Ramesh Jilawar',  'phone': '+91 98765 43210', 'distance': '0.2 km', 'rating': '4.8', 'status': 'Open',   'lat': 19.1622, 'lng': 77.3180, 'image': 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=600&q=80'},
+        {'id': 2, 'name': 'Sharma Kirana Store',    'owner': 'Deepak Sharma',   'phone': '+91 98712 34567', 'distance': '0.5 km', 'rating': '4.5', 'status': 'Open',   'lat': 19.1628, 'lng': 77.3184, 'image': 'https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=600&q=80'},
+        {'id': 3, 'name': 'Patel General Store',    'owner': 'Kamlesh Patel',   'phone': '+91 70123 45678', 'distance': '0.8 km', 'rating': '4.3', 'status': 'Open',   'lat': 19.1634, 'lng': 77.3190, 'image': 'https://images.unsplash.com/photo-1604719312566-8912e9227c6a?w=600&q=80'},
+        {'id': 4, 'name': 'R.K. Super Mart',        'owner': 'Rakesh Kumar',    'phone': '+91 94523 67890', 'distance': '1.1 km', 'rating': '4.1', 'status': 'Closed', 'lat': 19.1640, 'lng': 77.3196, 'image': 'https://images.unsplash.com/photo-1534723452862-4c874018d66d?w=600&q=80'},
+        {'id': 5, 'name': 'Annapurna Grocery',      'owner': 'Vijay Tiwari',    'phone': '+91 77234 56789', 'distance': '1.4 km', 'rating': '4.0', 'status': 'Open',   'lat': 19.1646, 'lng': 77.3202, 'image': 'https://images.unsplash.com/photo-1519566335946-e6f65f0f4fdf?w=600&q=80'},
     ],
-    'anand': [
-        {'id': 6, 'name': 'Lucky Kirana Shop',      'owner': 'Dinesh Gupta',    'distance': '0.4 km', 'rating': '4.6', 'status': 'Open',   'lat': 18.4122, 'lng': 76.5652, 'image': 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=600&q=80'},
-        {'id': 7, 'name': 'New India Mart',         'owner': 'Ashok Singh',     'distance': '0.7 km', 'rating': '4.4', 'status': 'Open',   'lat': 18.4128, 'lng': 76.5658, 'image': 'https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=600&q=80'},
-        {'id': 8, 'name': 'Royal Grocery Store',    'owner': 'Pooja Mehta',     'distance': '1.0 km', 'rating': '4.2', 'status': 'Open',   'lat': 18.4134, 'lng': 76.5664, 'image': 'https://images.unsplash.com/photo-1604719312566-8912e9227c6a?w=600&q=80'},
-        {'id': 9, 'name': 'Jain Super Mart',        'owner': 'Suresh Jain',     'distance': '1.3 km', 'rating': '4.0', 'status': 'Closed', 'lat': 18.4140, 'lng': 76.5670, 'image': 'https://images.unsplash.com/photo-1534723452862-4c874018d66d?w=600&q=80'},
-        {'id':10, 'name': 'Balaji Kirana Store',    'owner': 'Mahesh Agrawal',  'distance': '1.6 km', 'rating': '3.9', 'status': 'Open',   'lat': 18.4146, 'lng': 76.5676, 'image': 'https://images.unsplash.com/photo-1519566335946-e6f65f0f4fdf?w=600&q=80'},
+    'waghala': [
+        {'id': 6, 'name': 'Lucky Kirana Shop',      'owner': 'Dinesh Gupta',    'phone': '+91 98876 54321', 'distance': '0.4 km', 'rating': '4.6', 'status': 'Open',   'lat': 19.1390, 'lng': 77.3027, 'image': 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=600&q=80'},
+        {'id': 7, 'name': 'New India Mart',         'owner': 'Ashok Singh',     'phone': '+91 91234 56789', 'distance': '0.7 km', 'rating': '4.4', 'status': 'Open',   'lat': 19.1396, 'lng': 77.3033, 'image': 'https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=600&q=80'},
+        {'id': 8, 'name': 'Royal Grocery Store',    'owner': 'Pooja Mehta',     'phone': '+91 87654 32109', 'distance': '1.0 km', 'rating': '4.2', 'status': 'Open',   'lat': 19.1402, 'lng': 77.3039, 'image': 'https://images.unsplash.com/photo-1604719312566-8912e9227c6a?w=600&q=80'},
+        {'id': 9, 'name': 'Jain Super Mart',        'owner': 'Suresh Jain',     'phone': '+91 76543 21098', 'distance': '1.3 km', 'rating': '4.0', 'status': 'Closed', 'lat': 19.1408, 'lng': 77.3045, 'image': 'https://images.unsplash.com/photo-1534723452862-4c874018d66d?w=600&q=80'},
+        {'id': 10, 'name': 'Balaji Kirana Store',    'owner': 'Mahesh Agrawal',  'phone': '+91 65432 10987', 'distance': '1.6 km', 'rating': '3.9', 'status': 'Open',   'lat': 19.1414, 'lng': 77.3051, 'image': 'https://images.unsplash.com/photo-1519566335946-e6f65f0f4fdf?w=600&q=80'},
     ],
-    'shree': [
-        {'id':11, 'name': 'Balaji Kirana Bhandar',  'owner': 'Gopal Yadav',     'distance': '0.2 km', 'rating': '4.8', 'status': 'Open',   'lat': 18.4062, 'lng': 76.5582, 'image': 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=600&q=80'},
-        {'id':12, 'name': 'Ganesh General Mart',    'owner': 'Naresh Chouhan',  'distance': '0.5 km', 'rating': '4.5', 'status': 'Open',   'lat': 18.4068, 'lng': 76.5588, 'image': 'https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=600&q=80'},
-        {'id':13, 'name': 'City Super Store',       'owner': 'Bhavna Joshi',    'distance': '0.8 km', 'rating': '4.3', 'status': 'Open',   'lat': 18.4074, 'lng': 76.5594, 'image': 'https://images.unsplash.com/photo-1604719312566-8912e9227c6a?w=600&q=80'},
-        {'id':14, 'name': 'Krishna Mart',           'owner': 'Arun Krishna',    'distance': '1.1 km', 'rating': '4.1', 'status': 'Closed', 'lat': 18.4080, 'lng': 76.5600, 'image': 'https://images.unsplash.com/photo-1534723452862-4c874018d66d?w=600&q=80'},
-        {'id':15, 'name': 'Shree Nagar Grocery',   'owner': 'Priya Desai',     'distance': '1.4 km', 'rating': '4.0', 'status': 'Open',   'lat': 18.4086, 'lng': 76.5606, 'image': 'https://images.unsplash.com/photo-1519566335946-e6f65f0f4fdf?w=600&q=80'},
+    'degloor': [
+        {'id': 11, 'name': 'Balaji Kirana Bhandar',  'owner': 'Gopal Yadav',     'phone': '+91 99887 76655', 'distance': '0.2 km', 'rating': '4.8', 'status': 'Open',   'lat': 19.1599, 'lng': 77.3320, 'image': 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=600&q=80'},
+        {'id': 12, 'name': 'Ganesh General Mart',    'owner': 'Naresh Chouhan',  'phone': '+91 88776 65544', 'distance': '0.5 km', 'rating': '4.5', 'status': 'Open',   'lat': 19.1605, 'lng': 77.3326, 'image': 'https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=600&q=80'},
+        {'id': 13, 'name': 'City Super Store',       'owner': 'Bhavna Joshi',    'phone': '+91 77665 54433', 'distance': '0.8 km', 'rating': '4.3', 'status': 'Open',   'lat': 19.1611, 'lng': 77.3332, 'image': 'https://images.unsplash.com/photo-1604719312566-8912e9227c6a?w=600&q=80'},
+        {'id': 14, 'name': 'Krishna Mart',           'owner': 'Arun Krishna',    'phone': '+91 66554 43322', 'distance': '1.1 km', 'rating': '4.1', 'status': 'Closed', 'lat': 19.1617, 'lng': 77.3338, 'image': 'https://images.unsplash.com/photo-1534723452862-4c874018d66d?w=600&q=80'},
+        {'id': 15, 'name': 'Shree Nagar Grocery',    'owner': 'Priya Desai',     'phone': '+91 55443 32211', 'distance': '1.4 km', 'rating': '4.0', 'status': 'Open',   'lat': 19.1623, 'lng': 77.3344, 'image': 'https://images.unsplash.com/photo-1519566335946-e6f65f0f4fdf?w=600&q=80'},
     ],
 }
 
@@ -293,6 +299,175 @@ def match_items_in_catalogue(names):
             missing.append(name)
     return found, missing
 
+# ── New File Parsers for Upload List feature ──────────────────────────────────
+def parse_single_line(line):
+    # Clean starting/ending pipe/whitespace first (handles markdown table boundaries)
+    line = line.strip('| \t')
+    if not line:
+        return None
+        
+    # Ignore horizontal separators like "|---|---|", "----+----", or similar divider lines
+    if re.match(r'^[\s|\-\+\:=]+$', line):
+        return None
+    
+    # Ignore table header rows
+    lower_line = line.lower()
+    if ("item" in lower_line or "product" in lower_line) and ("qty" in lower_line or "quantity" in lower_line):
+        return None
+    if lower_line in ["shopping list", "list", "items", "quantity", "product", "item name", "qty"]:
+        return None
+
+    # Strip bullets/list numbers e.g. •, -, *, +, or "1.", "2)", "1 -" at the start
+    # But do NOT strip numbers if it's the quantity (e.g. "5kg Rice" or "2 Milk")
+    # A list indicator usually is followed by a dot, parenthesis, space, or separator: e.g. "1. ", "1) ", "• ", "- "
+    line = re.sub(r'^[•\-\*\+]\s*', '', line).strip()
+    line = re.sub(r'^\d+[\.\)\-]\s*', '', line).strip()
+    if not line:
+        return None
+
+    # Automatic Units Regex
+    units_rx = r'(?:kg|g|litre|ltr|l|ml|pack(?:et)?s?|pkts?|dozen|pcs|pieces?)'
+
+    # Format 6: Milk (2), Bread (3), Rice (5kg)
+    paren_match = re.search(r'\(\s*(\d+(?:\.\d+)?\s*' + units_rx + r'?)\s*\)', line, re.IGNORECASE)
+    if paren_match:
+        qty = paren_match.group(1).strip()
+        name = line[:paren_match.start()].strip()
+        name = re.sub(r'^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$', '', name).strip()
+        if len(name) >= 2:
+            return {'name': name, 'qty': qty}
+
+    # Format 5: Milk x2, Bread x 3, Rice x5kg
+    # Case 1: Trailing x with space before: Milk x2, Rice x 5kg
+    x_match = re.search(r'\s+[xX]\s*(\d+(?:\.\d+)?\s*' + units_rx + r'?)$', line, re.IGNORECASE)
+    if x_match:
+        qty = x_match.group(1).strip()
+        name = line[:x_match.start()].strip()
+        name = re.sub(r'^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$', '', name).strip()
+        if len(name) >= 2:
+            return {'name': name, 'qty': qty}
+            
+    # Case 2: Trailing x without space before: Milkx2, Rice x5kg (but with space)
+    x_nospace_match = re.search(r'([a-zA-Z\s]+)[xX](\d+(?:\.\d+)?\s*' + units_rx + r'?)$', line, re.IGNORECASE)
+    if x_nospace_match:
+        name = x_nospace_match.group(1).strip()
+        qty = x_nospace_match.group(2).strip()
+        name = re.sub(r'^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$', '', name).strip()
+        if len(name) >= 2:
+            return {'name': name, 'qty': qty}
+
+    # Formats 1 & 4: Separators trailing: Milk - 2, Milk: 2, Bread:3, Rice - 5kg
+    sep_match = re.search(r'[:=|–—\-]\s*(\d+(?:\.\d+)?\s*' + units_rx + r'?)$', line, re.IGNORECASE)
+    if sep_match:
+        qty = sep_match.group(1).strip()
+        name = line[:sep_match.start()].strip()
+        name = re.sub(r'^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$', '', name).strip()
+        if len(name) >= 2:
+            return {'name': name, 'qty': qty}
+
+    # Format 3: Leading quantity: 2 Milk, 3 Bread, 5kg Rice, 2.5L Milk
+    lead_qty_match = re.match(r'^(\d+(?:\.\d+)?\s*' + units_rx + r'?)\s+(.+)$', line, re.IGNORECASE)
+    if lead_qty_match:
+        qty = lead_qty_match.group(1).strip()
+        name = lead_qty_match.group(2).strip()
+        name = re.sub(r'^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$', '', name).strip()
+        if len(name) >= 2:
+            return {'name': name, 'qty': qty}
+
+    # Formats 2 & 8: Trailing quantity with spaces: Milk 2, Bread 3, Rice 5kg, Milk       2
+    trail_qty_match = re.search(r'\s+(\d+(?:\.\d+)?\s*' + units_rx + r'?)$', line, re.IGNORECASE)
+    if trail_qty_match:
+        qty = trail_qty_match.group(1).strip()
+        name = line[:trail_qty_match.start()].strip()
+        name = re.sub(r'^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$', '', name).strip()
+        if len(name) >= 2:
+            return {'name': name, 'qty': qty}
+
+    # Fallback: No quantity found, default quantity = 1
+    clean_name = re.sub(r'^[^a-zA-Z0-9]+|[^a-zA-Z0-9\(\)]+$', '', line).strip()
+    if len(clean_name) >= 2:
+        return {'name': clean_name, 'qty': '1'}
+    
+    return None
+
+def parse_text_lines(text):
+    items = []
+    if not text:
+        return items
+    for line in text.splitlines():
+        parsed = parse_single_line(line)
+        if parsed:
+            if parsed['name'].lower() in ['item name', 'product name', 'quantity', 'item', 'product', 'list', 'shopping list']:
+                continue
+            items.append(parsed)
+    return items
+
+def parse_pdf_list(path):
+    text = ocr_pdf(path) or ''
+    return parse_text_lines(text)
+
+def parse_csv_list(path):
+    items = []
+    try:
+        with open(path, mode='r', encoding='utf-8-sig') as f:
+            reader = csv.reader(f)
+            for row in reader:
+                if not row:
+                    continue
+                if len(row) >= 2:
+                    name = str(row[0]).strip()
+                    qty = str(row[1]).strip()
+                    if name and name.lower() not in ['product', 'item', 'name', 'item name', 'product name']:
+                        items.append({'name': name, 'qty': qty})
+                elif len(row) == 1:
+                    line = str(row[0]).strip()
+                    if line:
+                        parsed = parse_single_line(line)
+                        if parsed:
+                            items.append(parsed)
+    except Exception:
+        pass
+    return items
+
+def parse_excel_list(path):
+    items = []
+    try:
+        wb = openpyxl.load_workbook(path, data_only=True)
+        sheet = wb.active
+        for row in sheet.iter_rows(values_only=True):
+            if not row:
+                continue
+            row_vals = [str(x).strip() for x in row if x is not None]
+            if not row_vals:
+                continue
+            if len(row_vals) >= 2:
+                name = row_vals[0]
+                qty = row_vals[1]
+                if name.lower() not in ['product', 'item', 'name', 'item name', 'product name']:
+                    items.append({'name': name, 'qty': qty})
+            elif len(row_vals) == 1:
+                line = row_vals[0]
+                parsed = parse_single_line(line)
+                if parsed:
+                    items.append(parsed)
+    except Exception:
+        pass
+    return items
+
+def parse_txt_list(path):
+    text = ''
+    try:
+        with open(path, mode='r', encoding='utf-8') as f:
+            text = f.read()
+    except UnicodeDecodeError:
+        try:
+            with open(path, mode='r', encoding='latin-1') as f:
+                text = f.read()
+        except Exception:
+            pass
+    return parse_text_lines(text)
+
+
 # ── Seed shops if DB is empty ─────────────────────────────────────────────────
 try:
     if shops_collection.count_documents({}) == 0:
@@ -449,9 +624,36 @@ def owner_dashboard():
     if not shop:
         shop = {'name': 'No Shop Assigned', 'owner': username, 'status': 'Closed', 'rating': '0.0'}
 
-    orders    = list(orders_collection.find({'shop': shop['name']}))
-    total_rev = sum(o.get('total', 0) for o in orders)
-    return render_template('owner_dashboard.html', shop=shop, orders=orders, total_rev=total_rev)
+    # Standard orders (not uploaded)
+    orders_raw = list(orders_collection.find({'shop': shop['name'], 'is_uploaded': {'$ne': True}}).sort('timestamp', -1))
+    orders = []
+    for o in orders_raw:
+        o['_id'] = str(o['_id'])
+        if 'timestamp' in o and hasattr(o['timestamp'], 'strftime'):
+            o['timestamp_str'] = o['timestamp'].strftime('%d %b %Y, %I:%M %p')
+        else:
+            o['timestamp_str'] = 'N/A'
+        orders.append(o)
+
+    # Uploaded orders
+    uploaded_raw = list(orders_collection.find({'shop': shop['name'], 'is_uploaded': True}).sort('timestamp', -1))
+    uploaded_orders = []
+    for o in uploaded_raw:
+        o['_id'] = str(o['_id'])
+        if 'timestamp' in o and hasattr(o['timestamp'], 'strftime'):
+            o['timestamp_str'] = o['timestamp'].strftime('%d %b %Y, %I:%M %p')
+        else:
+            o['timestamp_str'] = 'N/A'
+        uploaded_orders.append(o)
+
+    all_orders = orders + uploaded_orders
+    total_rev     = sum(o.get('total', 0) for o in all_orders)
+    pending_count = sum(1 for o in all_orders if o.get('status') in ['Pending', 'placed'])
+    delivered_count = sum(1 for o in all_orders if o.get('status') == 'Delivered')
+    return render_template('owner_dashboard.html', shop=shop, orders=orders,
+                           uploaded_orders=uploaded_orders,
+                           total_rev=total_rev, pending_count=pending_count,
+                           delivered_count=delivered_count)
 
 # ── Location selection ────────────────────────────────────────────────────────
 @app.route('/location')
@@ -481,12 +683,16 @@ def shops():
         flash('Please login first.', 'error')
         return redirect(url_for('login'))
 
-    loc = request.args.get('loc', '').lower()
-    if loc not in LOCATIONS:
-        flash('Invalid location. Please select a valid location.', 'error')
+    loc = request.args.get('loc', '').lower().strip()
+    if not loc or loc not in LOCATIONS or loc not in SHOPS_BY_LOCATION:
+        flash('⚠ No shops available for this area.', 'error')
         return redirect(url_for('location'))
 
-    shop_list    = SHOPS_BY_LOCATION[loc]
+    shop_list    = SHOPS_BY_LOCATION.get(loc, [])
+    if not shop_list:
+        flash('⚠ No shops available for this area.', 'error')
+        return redirect(url_for('location'))
+
     location_info = LOCATIONS[loc]
 
     # Try to get user GPS from query params (sent by JS before redirect)
@@ -518,17 +724,20 @@ def items():
         return redirect(url_for('login'))
 
     shop_id = request.args.get('shop_id', '1')
-    loc     = request.args.get('loc', 'namaskar')
+    loc     = request.args.get('loc', '').lower().strip()
+
+    if not loc or loc not in SHOPS_BY_LOCATION:
+        loc = next(iter(SHOPS_BY_LOCATION.keys()), 'nanded_city')
 
     try:
         shop = shops_collection.find_one({'id': int(shop_id)})
-    except ValueError:
+    except (ValueError, TypeError):
         shop = None
 
     if not shop:
         # Fallback: search by loc
-        shop_list = SHOPS_BY_LOCATION.get(loc, SHOPS_BY_LOCATION['namaskar'])
-        shop = shop_list[0] if shop_list else ALL_SHOPS[0]
+        shop_list = SHOPS_BY_LOCATION.get(loc, next(iter(SHOPS_BY_LOCATION.values()), []))
+        shop = shop_list[0] if shop_list else (ALL_SHOPS[0] if ALL_SHOPS else None)
 
     # Convert ObjectId to str if present
     if shop and '_id' in shop:
@@ -542,15 +751,17 @@ def place_order():
     if 'user' not in session:
         return jsonify({'success': False, 'message': 'Not logged in'}), 401
 
-    data = request.json
-    orders_collection.insert_one({
-        'user':   session['user']['username'],
-        'shop':   data.get('shop'),
-        'items':  data.get('items', []),
-        'total':  data.get('total', 0),
-        'status': 'placed'
+    data   = request.json
+    result = orders_collection.insert_one({
+        'user':               session['user']['username'],
+        'shop':               data.get('shop'),
+        'items':              data.get('items', []),
+        'total':              data.get('total', 0),
+        'status':             'Pending',
+        'timestamp':          datetime.datetime.utcnow(),
+        'estimated_delivery': '30-45 minutes',
     })
-    return jsonify({'success': True})
+    return jsonify({'success': True, 'order_id': str(result.inserted_id)})
 
 # ── Distance API ──────────────────────────────────────────────────────────────
 @app.route('/api/shops_by_distance')
@@ -558,7 +769,9 @@ def shops_by_distance():
     if 'user' not in session:
         return jsonify({'success': False, 'message': 'Not logged in'}), 401
 
-    loc = request.args.get('loc', 'namaskar')
+    loc = request.args.get('loc', '').lower().strip()
+    if not loc or loc not in SHOPS_BY_LOCATION:
+        loc = next(iter(SHOPS_BY_LOCATION.keys()), 'nanded_city')
     try:
         user_lat = float(request.args.get('lat'))
         user_lng = float(request.args.get('lng'))
@@ -598,77 +811,255 @@ def upload_grocery_list():
     if not allowed_file(file.filename):
         return jsonify({
             'success': False,
-            'message': 'Invalid file type. Allowed: PDF, JPG, JPEG, PNG.'
+            'message': 'Invalid file type. Allowed: PDF, XLSX, CSV, TXT, PNG, JPG, JPEG.'
         }), 400
 
     ext      = file.filename.rsplit('.', 1)[1].lower()
-    tmp_name = f"grocery_{uuid.uuid4().hex}.{ext}"
-    tmp_path = os.path.join(tempfile.gettempdir(), tmp_name)
+    safe_name = secure_filename(f"grocery_{uuid.uuid4().hex}_{file.filename}")
+    save_path = os.path.join(app.config['UPLOAD_FOLDER'], safe_name)
 
     try:
-        file.save(tmp_path)
+        # Read the actual uploaded file to store in DB as binary
+        file.seek(0)
+        file_bytes = file.read()
+        if not file_bytes or len(file_bytes) == 0:
+            return jsonify({'success': False, 'message': 'Uploaded file is empty.'}), 400
 
-        # Extract text
-        raw_text = ''
+        # Save to disk securely for direct download/viewing
+        with open(save_path, 'wb') as f_disk:
+            f_disk.write(file_bytes)
+
+        # 1. Parse content depending on extension
+        parsed_items = []
         if ext == 'pdf':
-            raw_text = ocr_pdf(tmp_path) or ''
-            if not raw_text.strip():
-                return jsonify({
-                    'success': False,
-                    'message': 'Could not extract text from PDF. Ensure it contains selectable text.'
-                }), 422
-        else:
-            raw_text = ocr_image(tmp_path) or ''
-            if not raw_text.strip():
-                return jsonify({
-                    'success': False,
-                    'message': (
-                        'Could not extract text from image. '
-                        'Tesseract OCR may not be installed. '
-                        'Install it from: https://github.com/UB-Mannheim/tesseract/wiki'
-                    )
-                }), 422
+            parsed_items = parse_pdf_list(save_path)
+        elif ext == 'xlsx':
+            parsed_items = parse_excel_list(save_path)
+        elif ext == 'csv':
+            parsed_items = parse_csv_list(save_path)
+        elif ext == 'txt':
+            parsed_items = parse_txt_list(save_path)
+        else:  # Image (PNG, JPG, JPEG)
+            raw_text = ocr_image(save_path) or ''
+            parsed_items = parse_text_lines(raw_text)
 
-        # Parse and match
-        item_names       = parse_grocery_items(raw_text)
-        if not item_names:
-            return jsonify({'success': False, 'message': 'No grocery items found in the file.'}), 422
+        warning_msg = "⚠ Some items could not be identified completely. Extracted valid items successfully. Please review and edit before placing your order."
+        if not parsed_items:
+            parsed_items = []
 
-        found_items, missing_names = match_items_in_catalogue(item_names)
+        # 2. Match items against database catalog
+        extracted_names = [it['name'] for it in parsed_items]
+        found_items, missing_names = match_items_in_catalogue(extracted_names)
 
-        # Deduplicate found items by id
-        seen_ids    = set()
-        unique_found = []
+        # Build list of items and compute total cost
+        matched_items_list = []
+        seen_ids = set()
+        total_amount = 0
+        qty_map = {it['name'].lower(): it['qty'] for it in parsed_items}
+
         for it in found_items:
             if it['id'] not in seen_ids:
                 seen_ids.add(it['id'])
-                unique_found.append({
-                    'id':    it['id'],
-                    'name':  it['name'],
-                    'price': it['price'],
-                    'unit':  it['unit'],
-                    'image': it['image'],
+                qty_str = qty_map.get(it['name'].lower(), '1')
+                
+                # Extract numeric quantity to calculate amount
+                qty_num = 1
+                num_match = re.search(r'\d+', qty_str)
+                if num_match:
+                    try:
+                        qty_num = int(num_match.group(0))
+                    except ValueError:
+                        qty_num = 1
+                
+                price = it['price']
+                item_total = price * qty_num
+                total_amount += item_total
+                
+                matched_items_list.append({
+                    'id': it['id'],
+                    'name': it['name'],
+                    'price': price,
+                    'unit': it['unit'],
+                    'qty': qty_num,
+                    'qty_str': qty_str,
+                    'image': it['image']
                 })
 
+        # Keep unmatched items in list as custom items with price 0
+        for name in missing_names:
+            qty_str = qty_map.get(name.lower(), '1')
+            matched_items_list.append({
+                'id': f"custom_{uuid.uuid4().hex[:8]}",
+                'name': name,
+                'price': 0,
+                'unit': '',
+                'qty': qty_str,
+                'qty_str': qty_str,
+                'image': '/static/images/products/placeholder.png',
+                'is_custom': True
+            })
+
+        # 3. Generate Order ID using MongoDB ObjectId for seamless tracking compatibility
+        from bson.objectid import ObjectId
+        order_obj_id = ObjectId()
+        order_id = str(order_obj_id)
+
+        # 4. Get Customer Details from Profile
+        user = users_collection.find_one({'_id': ObjectId(session['user']['id'])})
+        customer_name = user.get('delivery_name') or user.get('username') or session['user']['username']
+        phone = user.get('mobile') or 'Not Provided'
+        address = user.get('delivery_location') or 'Not Provided'
+        if user.get('delivery_pincode'):
+            address += f" (Pincode: {user.get('delivery_pincode')})"
+
+        # 5. Get Shop Details
+        shop_id = request.form.get('shop_id')
+        shop_name = request.form.get('shop_name')
+        shop = None
+        if shop_id:
+            try:
+                shop = shops_collection.find_one({'id': int(shop_id)})
+            except ValueError:
+                pass
+        if not shop and shop_name:
+            shop = shops_collection.find_one({'name': shop_name})
+        if not shop:
+            shop = shops_collection.find_one({}) or {'name': 'Jilawar General Store', 'id': 1}
+
+        # 6. Save in UploadedFiles collection (secure binary database storage)
+        file_id = str(uuid.uuid4())
+        uploaded_files_collection.insert_one({
+            'FileID': file_id,
+            'UserID': session['user']['id'],
+            'FileName': file.filename,
+            'FileType': ext,
+            'FilePath': f"/static/uploads/{safe_name}",
+            'FileSize': len(file_bytes),
+            'UploadDate': datetime.datetime.utcnow(),
+            'OrderID': order_id,
+            'FileData': bson.Binary(file_bytes)
+        })
+
+        # 7. Save in OrderItems collection
+        for parsed_item in parsed_items:
+            order_items_collection.insert_one({
+                'ItemID': str(uuid.uuid4()),
+                'OrderID': order_id,
+                'ProductName': parsed_item['name'],
+                'Quantity': parsed_item['qty']
+            })
+
+        # 8. Save in Orders collection (incorporating standard and SQLite-compatible fields)
+        order_doc = {
+            'OrderID': order_id,
+            'UserID': session['user']['id'],
+            'ShopID': shop.get('id', 1),
+            'OrderStatus': 'Pending',
+            'TotalAmount': total_amount,
+            'CreatedDate': datetime.datetime.utcnow(),
+            
+            '_id': order_obj_id,
+            'user': session['user']['username'],
+            'shop': shop.get('name', 'Jilawar General Store'),
+            'items': matched_items_list,
+            'total': total_amount,
+            'status': 'Pending',
+            'timestamp': datetime.datetime.utcnow(),
+            'estimated_delivery': '30-45 minutes',
+            
+            'is_uploaded': True,
+            'uploaded_file': file.filename,
+            'uploaded_file_path': f"/static/uploads/{safe_name}",
+            'customer_name': customer_name,
+            'phone': phone,
+            'address': address
+        }
+        orders_collection.insert_one(order_doc)
+
         return jsonify({
-            'success':       True,
-            'found':         unique_found,
-            'missing':       missing_names,
-            'found_count':   len(unique_found),
+            'success': True,
+            'order_id': order_id,
+            'customer_name': customer_name,
+            'phone': phone,
+            'address': address,
+            'total': total_amount,
+            'found_count': len(found_items),
             'missing_count': len(missing_names),
-            'raw_items':     item_names,
+            'items': matched_items_list,
+            'warning': warning_msg
         })
 
     except Exception as e:
         return jsonify({'success': False, 'message': f'Processing error: {str(e)}'}), 500
 
     finally:
-        # Always clean up temp file
+        # Clean up temp file
         try:
-            if os.path.exists(tmp_path):
-                os.remove(tmp_path)
+            if os.path.exists(save_path) and False: # Keep files for web downloads!
+                pass
         except Exception:
             pass
+
+# ── Update uploaded order items (API) ─────────────────────────────────────────
+@app.route('/api/update_uploaded_order', methods=['POST'])
+def update_uploaded_order():
+    if 'user' not in session:
+        return jsonify({'success': False, 'message': 'Please login first.'}), 401
+    
+    data = request.json
+    order_id = data.get('order_id')
+    updated_items = data.get('items', [])
+    
+    if not order_id:
+        return jsonify({'success': False, 'message': 'Missing Order ID.'}), 400
+        
+    try:
+        # Calculate new total amount based on updated items
+        total_amount = 0
+        for it in updated_items:
+            price = 0
+            try:
+                price = float(it.get('price', 0))
+            except (ValueError, TypeError):
+                price = 0
+            
+            qty_str = str(it.get('qty_str') or it.get('qty') or '1')
+            
+            # Extract numeric quantity to calculate item total
+            qty_num = 1
+            num_match = re.search(r'\d+', qty_str)
+            if num_match:
+                try:
+                    qty_num = int(num_match.group(0))
+                except ValueError:
+                    qty_num = 1
+            
+            total_amount += price * qty_num
+
+        from bson.objectid import ObjectId
+        # Update standard order document in Orders collection
+        orders_collection.update_one(
+            {'_id': ObjectId(order_id)},
+            {'$set': {
+                'items': updated_items,
+                'total': total_amount,
+                'TotalAmount': total_amount
+            }}
+        )
+        
+        # Update OrderItems collection (delete old items for this order and insert new ones)
+        order_items_collection.delete_many({'OrderID': order_id})
+        for it in updated_items:
+            order_items_collection.insert_one({
+                'ItemID': str(uuid.uuid4()),
+                'OrderID': order_id,
+                'ProductName': it.get('name'),
+                'Quantity': str(it.get('qty_str') or it.get('qty') or '1')
+            })
+            
+        return jsonify({'success': True, 'new_total': total_amount})
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'Update error: {str(e)}'}), 500
 
 # ── Toggle shop status (owner) ────────────────────────────────────────────────
 @app.route('/api/toggle_shop_status', methods=['POST'])
@@ -682,6 +1073,117 @@ def toggle_shop_status():
         new_status = 'Closed' if shop.get('status') == 'Open' else 'Open'
         shops_collection.update_one({'_id': shop['_id']}, {'$set': {'status': new_status}})
     return redirect(url_for('owner_dashboard'))
+
+# ── Update order status (owner API) ───────────────────────────────────────────
+@app.route('/api/update_order_status', methods=['POST'])
+def update_order_status():
+    if 'user' not in session or session['user']['role'] != 'owner':
+        return jsonify({'success': False, 'message': 'Unauthorized'}), 403
+    from bson.objectid import ObjectId
+    data       = request.json
+    order_id   = data.get('order_id')
+    new_status = data.get('status')
+    valid = ['Pending', 'Accepted', 'Rejected', 'Preparing', 'Out for Delivery', 'Delivered']
+    if new_status not in valid:
+        return jsonify({'success': False, 'message': 'Invalid status'}), 400
+    try:
+        orders_collection.update_one(
+            {'_id': ObjectId(order_id)},
+            {'$set': {'status': new_status, 'OrderStatus': new_status}}
+        )
+        return jsonify({'success': True})
+    except Exception as e:
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+# ── Get order status (customer polling) ───────────────────────────────────────
+@app.route('/api/order_status/<order_id>')
+def order_status_api(order_id):
+    if 'user' not in session:
+        return jsonify({'success': False, 'message': 'Not logged in'}), 401
+    from bson.objectid import ObjectId
+    try:
+        order = orders_collection.find_one({'_id': ObjectId(order_id)})
+        if not order:
+            return jsonify({'success': False, 'message': 'Order not found'}), 404
+        return jsonify({
+            'success':            True,
+            'status':             order.get('status', 'Pending'),
+            'estimated_delivery': order.get('estimated_delivery', '30-45 minutes'),
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+# ── My orders page (customer) ─────────────────────────────────────────────────
+@app.route('/my_orders')
+def my_orders():
+    if 'user' not in session:
+        flash('Please login first.', 'error')
+        return redirect(url_for('login'))
+    if session['user']['role'] != 'customer':
+        flash('This page is for customers only.', 'error')
+        return redirect(url_for('home'))
+    username   = session['user']['username']
+    orders_raw = list(orders_collection.find({'user': username}).sort('timestamp', -1))
+    orders = []
+    for o in orders_raw:
+        o['_id'] = str(o['_id'])
+        if 'timestamp' in o and hasattr(o['timestamp'], 'strftime'):
+            o['timestamp_str'] = o['timestamp'].strftime('%d %b %Y, %I:%M %p')
+        else:
+            o['timestamp_str'] = 'N/A'
+        orders.append(o)
+    return render_template('my_orders.html', orders=orders)
+
+# ── Track order page (customer) ───────────────────────────────────────────────
+@app.route('/track_order/<order_id>')
+def track_order(order_id):
+    if 'user' not in session:
+        flash('Please login first.', 'error')
+        return redirect(url_for('login'))
+    from bson.objectid import ObjectId
+    try:
+        order = orders_collection.find_one({'_id': ObjectId(order_id)})
+        if not order:
+            flash('Order not found.', 'error')
+            return redirect(url_for('my_orders'))
+        order['_id'] = str(order['_id'])
+        if 'timestamp' in order and hasattr(order['timestamp'], 'strftime'):
+            order['timestamp_str'] = order['timestamp'].strftime('%d %b %Y, %I:%M %p')
+        else:
+            order['timestamp_str'] = 'N/A'
+        return render_template('track_order.html', order=order)
+    except Exception:
+        flash('Invalid order ID.', 'error')
+        return redirect(url_for('my_orders'))
+
+# ── Shops map data API ────────────────────────────────────────────────────────
+@app.route('/api/shops_map_data')
+def shops_map_data():
+    if 'user' not in session:
+        return jsonify({'success': False, 'message': 'Not logged in'}), 401
+    loc = request.args.get('loc', '').lower().strip()
+    if not loc or loc not in LOCATIONS or loc not in SHOPS_BY_LOCATION:
+        return jsonify({'success': False, 'message': '❌ Location not found'}), 404
+    location_info = LOCATIONS[loc]
+    shop_list     = SHOPS_BY_LOCATION.get(loc, [])
+    shops_data    = []
+    for shop in shop_list:
+        shops_data.append({
+            'id':       shop['id'],
+            'name':     shop['name'],
+            'owner':    shop['owner'],
+            'phone':    shop.get('phone', 'N/A'),
+            'distance': shop.get('distance', 'N/A'),
+            'rating':   shop['rating'],
+            'status':   shop['status'],
+            'lat':      shop.get('lat', location_info['lat']),
+            'lng':      shop.get('lng', location_info['lng']),
+        })
+    return jsonify({
+        'success':  True,
+        'location': {'name': location_info['name'], 'lat': location_info['lat'], 'lng': location_info['lng']},
+        'shops':    shops_data,
+    })
 
 # ── Run ───────────────────────────────────────────────────────────────────────
 if __name__ == '__main__':
